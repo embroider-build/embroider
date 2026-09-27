@@ -1797,8 +1797,8 @@ importers:
         specifier: ^3.0.2
         version: 3.1.0
       '@ember/test-waiters-4':
-        specifier: npm:@ember/test-waiters@^4.1.1
-        version: '@ember/test-waiters@4.1.1(@glint/template@1.7.7)'
+        specifier: npm:@ember/test-waiters@^4.1.2
+        version: '@ember/test-waiters@4.1.2'
       '@embroider/addon-shim':
         specifier: workspace:*
         version: link:../../packages/addon-shim
@@ -1936,10 +1936,10 @@ importers:
         version: ember-data@4.8.8(@babel/core@7.29.7)(@glimmer/tracking@1.1.2)(@glint/template@1.7.7)(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(webpack@5.107.2(esbuild@0.27.7)(lightningcss@1.32.0))
       ember-data-5.3:
         specifier: npm:ember-data@~5.3.13
-        version: ember-data@5.3.13(@ember/string@3.1.1)(@ember/test-helpers@5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7))(@ember/test-waiters@3.1.0)(@glint/template@1.7.7)(ember-inflector@4.0.3(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0)
+        version: ember-data@5.3.13(@ember/string@3.1.1)(@ember/test-helpers@5.8.1(@babel/core@7.29.7))(@ember/test-waiters@3.1.0)(@glint/template@1.7.7)(ember-inflector@4.0.3(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0)
       ember-data-latest:
         specifier: npm:ember-data@~5.5.0
-        version: ember-data@5.5.0(@ember/string@3.1.1)(@ember/test-helpers@5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7))(@ember/test-waiters@3.1.0)(@glint/template@1.7.7)(ember-inflector@4.0.3(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0)
+        version: ember-data@5.5.0(@ember/string@3.1.1)(@ember/test-helpers@5.8.1(@babel/core@7.29.7))(@ember/test-waiters@3.1.0)(@glint/template@1.7.7)(ember-inflector@4.0.3(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0)
       ember-engines:
         specifier: ^0.8.23
         version: 0.8.23(@ember/legacy-built-in-components@0.4.2(@glint/template@1.7.7)(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(@glint/template@1.7.7)(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))
@@ -1957,10 +1957,10 @@ importers:
         version: ember-page-title@9.0.3
       ember-qunit-6:
         specifier: npm:ember-qunit@^6.0.0
-        version: ember-qunit@6.2.0(@ember/test-helpers@5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7))(@glint/template@1.7.7)(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0)(webpack@5.107.2(esbuild@0.27.7)(lightningcss@1.32.0))
+        version: ember-qunit@6.2.0(@ember/test-helpers@5.8.1(@babel/core@7.29.7))(@glint/template@1.7.7)(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0)(webpack@5.107.2(esbuild@0.27.7)(lightningcss@1.32.0))
       ember-qunit-9:
-        specifier: npm:ember-qunit@^9.0.0
-        version: ember-qunit@9.0.4(@ember/test-helpers@5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7))(@glint/template@1.7.7)(qunit@2.25.0)
+        specifier: npm:ember-qunit@^9.1.0
+        version: ember-qunit@9.2.1(@ember/test-helpers@5.8.1(@babel/core@7.29.7))(qunit@2.25.0)
       ember-source-3.28:
         specifier: npm:ember-source@~3.28.11
         version: ember-source@3.28.12(@babel/core@7.29.7)
@@ -2004,8 +2004,8 @@ importers:
         specifier: npm:@ember/test-helpers@^4.0.0
         version: '@ember/test-helpers@4.0.5(@babel/core@7.29.7)(@glint/template@1.7.7)(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))'
       ember-test-helpers-5:
-        specifier: npm:@ember/test-helpers@^5.0.0
-        version: '@ember/test-helpers@5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7)'
+        specifier: npm:@ember/test-helpers@^5.4.3
+        version: '@ember/test-helpers@5.8.1(@babel/core@7.29.7)'
       ember-truth-helpers:
         specifier: ^3.0.0
         version: 3.1.1
@@ -3840,12 +3840,15 @@ packages:
   '@ember/test-helpers@5.4.2':
     resolution: {integrity: sha512-ZT++x8DbixXgvxO00J064rzNcsn9WycMPisNvee6dg9u6G4Z1yx0Hc8HqUFBJP7NyxVKZCokHlRWRQuz9S6wvQ==}
 
+  '@ember/test-helpers@5.8.1':
+    resolution: {integrity: sha512-Evows+qT/hbqPOT/LehKgNc7miVnMoHz84haOOnsr8iAK3MT+CCVUcpJ8BgHMr8GPn1HFtHt++Y296Bj0myoyQ==}
+
   '@ember/test-waiters@3.1.0':
     resolution: {integrity: sha512-bb9h95ktG2wKY9+ja1sdsFBdOms2lB19VWs8wmNpzgHv1NCetonBoV5jHBV4DHt0uS1tg9z66cZqhUVlYs96KQ==}
     engines: {node: 10.* || 12.* || >= 14.*}
 
-  '@ember/test-waiters@4.1.1':
-    resolution: {integrity: sha512-HbK70JYCDJcGI0CrwcbjeL2QHAn0HLwa3oGep7mr6l/yO95U7JYA8VN+/9VTsWJTmKueLtWayUqEmGS3a3mVOg==}
+  '@ember/test-waiters@4.1.2':
+    resolution: {integrity: sha512-zJwFaHLHjJn6mKoXYVM1SEyMT+U1JpaaSKg3JBmxHJwiIoJRI5djJ/CE33Z7N09mk5JfXd2xdhbd9LBWdlvAzg==}
 
   '@embroider/macros@1.16.13':
     resolution: {integrity: sha512-2oGZh0m1byBYQFWEa8b2cvHJB2LzaF3DdMCLCqcRAccABMROt1G3sultnNCT30NhfdGWMEsJOT3Jm4nFxXmTRw==}
@@ -8801,6 +8804,12 @@ packages:
     peerDependencies:
       '@ember/test-helpers': '>=3.0.3'
       qunit: ^2.13.0
+
+  ember-qunit@9.2.1:
+    resolution: {integrity: sha512-aZfX6A6092b1bTL6g+dj4gQT0a75YPli3/HBcTaS7AcGCqj/j2CU3FfPIz/ZZkeAe8oVGedttR1FB3Bs6LTEGw==}
+    peerDependencies:
+      '@ember/test-helpers': '>=3.0.3'
+      qunit: ^2.13.0 || ^3.0.0
 
   ember-ref-bucket@5.0.8:
     resolution: {integrity: sha512-OYKLpryoyrwDYpKTqrGIx7cvAouv3cLwY1YkTZjXYp+NM+J5PtNu+Zmend4EtQpKQhrOI+UDEcL2ERl2fXl91g==}
@@ -18325,6 +18334,17 @@ snapshots:
       - '@glint/template'
       - supports-color
 
+  '@ember/test-helpers@5.8.1(@babel/core@7.29.7)':
+    dependencies:
+      '@ember/test-waiters': 3.1.0
+      '@embroider/addon-shim': link:packages/addon-shim
+      '@simple-dom/interface': 1.4.0
+      decorator-transforms: 2.4.0(@babel/core@7.29.7)
+      dom-element-descriptors: 0.5.1
+    transitivePeerDependencies:
+      - '@babel/core'
+      - supports-color
+
   '@ember/test-waiters@3.1.0':
     dependencies:
       calculate-cache-key-for-tree: 2.0.0
@@ -18334,13 +18354,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@ember/test-waiters@4.1.1(@glint/template@1.7.7)':
+  '@ember/test-waiters@4.1.2':
     dependencies:
       '@embroider/addon-shim': link:packages/addon-shim
-      '@embroider/macros': 1.16.13(@glint/template@1.7.7)
-    transitivePeerDependencies:
-      - '@glint/template'
-      - supports-color
 
   '@embroider/macros@1.16.13(@glint/template@1.7.7)':
     dependencies:
@@ -26567,7 +26583,7 @@ snapshots:
       - supports-color
       - webpack
 
-  ember-data@5.3.13(@ember/string@3.1.1)(@ember/test-helpers@5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7))(@ember/test-waiters@3.1.0)(@glint/template@1.7.7)(ember-inflector@4.0.3(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0):
+  ember-data@5.3.13(@ember/string@3.1.1)(@ember/test-helpers@5.8.1(@babel/core@7.29.7))(@ember/test-waiters@3.1.0)(@glint/template@1.7.7)(ember-inflector@4.0.3(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0):
     dependencies:
       '@ember-data/adapter': 5.3.13(084cd0161a49f4b7b12fdf386d46e53f)
       '@ember-data/debug': 5.3.13(65ae79d9729c28abc17ca7b9fda4fb5c)
@@ -26586,7 +26602,7 @@ snapshots:
       '@warp-drive/core-types': 0.0.3(@glint/template@1.7.7)
       ember-source: 7.5.0-alpha.3(@glimmer/component@2.1.1)
     optionalDependencies:
-      '@ember/test-helpers': 5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7)
+      '@ember/test-helpers': 5.8.1(@babel/core@7.29.7)
       '@ember/test-waiters': 3.1.0
       qunit: 2.25.0
     transitivePeerDependencies:
@@ -26595,7 +26611,7 @@ snapshots:
       - ember-inflector
       - supports-color
 
-  ember-data@5.5.0(@ember/string@3.1.1)(@ember/test-helpers@5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7))(@ember/test-waiters@3.1.0)(@glint/template@1.7.7)(ember-inflector@4.0.3(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0):
+  ember-data@5.5.0(@ember/string@3.1.1)(@ember/test-helpers@5.8.1(@babel/core@7.29.7))(@ember/test-waiters@3.1.0)(@glint/template@1.7.7)(ember-inflector@4.0.3(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1)))(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0):
     dependencies:
       '@ember-data/adapter': 5.5.0(0193cfc0cb1b5ddff6e6e91abce35da6)
       '@ember-data/debug': 5.5.0(11059f2235cf9a7a6fd6984b6559619d)
@@ -26615,7 +26631,7 @@ snapshots:
       '@warp-drive/ember': 5.5.0(41d4b6c964fd0890c658cc9f484c482c)
       ember-source: 7.5.0-alpha.3(@glimmer/component@2.1.1)
     optionalDependencies:
-      '@ember/test-helpers': 5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7)
+      '@ember/test-helpers': 5.8.1(@babel/core@7.29.7)
       '@ember/test-waiters': 3.1.0
       qunit: 2.25.0
     transitivePeerDependencies:
@@ -26714,7 +26730,7 @@ snapshots:
   ember-focus-trap@1.2.0(@babel/core@7.29.7):
     dependencies:
       '@embroider/addon-shim': link:packages/addon-shim
-      decorator-transforms: 2.3.2(@babel/core@7.29.7)
+      decorator-transforms: 2.4.0(@babel/core@7.29.7)
       focus-trap: 7.8.0
     transitivePeerDependencies:
       - '@babel/core'
@@ -26873,9 +26889,9 @@ snapshots:
       - supports-color
       - webpack
 
-  ember-qunit@6.2.0(@ember/test-helpers@5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7))(@glint/template@1.7.7)(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0)(webpack@5.107.2(esbuild@0.27.7)(lightningcss@1.32.0)):
+  ember-qunit@6.2.0(@ember/test-helpers@5.8.1(@babel/core@7.29.7))(@glint/template@1.7.7)(ember-source@7.5.0-alpha.3(@glimmer/component@2.1.1))(qunit@2.25.0)(webpack@5.107.2(esbuild@0.27.7)(lightningcss@1.32.0)):
     dependencies:
-      '@ember/test-helpers': 5.4.2(@babel/core@7.29.7)(@glint/template@1.7.7)
+      '@ember/test-helpers': 5.8.1(@babel/core@7.29.7)
       broccoli-funnel: 3.0.8
       broccoli-merge-trees: 3.0.2
       common-tags: 1.8.2
@@ -26961,6 +26977,13 @@ snapshots:
       - '@glint/template'
       - supports-color
 
+  ember-qunit@9.2.1(@ember/test-helpers@5.8.1(@babel/core@7.29.7))(qunit@2.25.0):
+    dependencies:
+      '@ember/test-helpers': 5.8.1(@babel/core@7.29.7)
+      '@embroider/addon-shim': link:packages/addon-shim
+      qunit: 2.25.0
+      qunit-theme-ember: 1.0.0
+
   ember-ref-bucket@5.0.8(@babel/core@7.29.7)(@glint/template@1.7.7)(webpack@5.107.2(esbuild@0.27.7)(lightningcss@1.32.0)):
     dependencies:
       ember-auto-import: 2.13.1(@glint/template@1.7.7)(webpack@5.107.2(esbuild@0.27.7)(lightningcss@1.32.0))
@@ -26976,7 +26999,7 @@ snapshots:
   ember-render-helpers@2.0.0(@babel/core@7.29.7):
     dependencies:
       '@embroider/addon-shim': link:packages/addon-shim
-      decorator-transforms: 2.3.2(@babel/core@7.29.7)
+      decorator-transforms: 2.4.0(@babel/core@7.29.7)
     transitivePeerDependencies:
       - '@babel/core'
 
@@ -27714,7 +27737,7 @@ snapshots:
     dependencies:
       '@embroider/addon-shim': link:packages/addon-shim
       csstype: 3.2.3
-      decorator-transforms: 2.3.2(@babel/core@7.29.7)
+      decorator-transforms: 2.4.0(@babel/core@7.29.7)
       ember-modifier: 4.3.0(@babel/core@7.29.7)
     transitivePeerDependencies:
       - '@babel/core'
@@ -34252,7 +34275,7 @@ snapshots:
   tracked-toolbox@2.2.0(@babel/core@7.29.7):
     dependencies:
       '@embroider/addon-shim': link:packages/addon-shim
-      decorator-transforms: 2.3.2(@babel/core@7.29.7)
+      decorator-transforms: 2.4.0(@babel/core@7.29.7)
       ember-cache-primitive-polyfill: 1.0.1(@babel/core@7.29.7)
     transitivePeerDependencies:
       - '@babel/core'

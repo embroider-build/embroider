@@ -1,7 +1,17 @@
 {
   "solution": {
     "@embroider/addon-dev": {
-      "oldVersion": "8.5.2"
+      "impact": "patch",
+      "oldVersion": "8.5.2",
+      "newVersion": "8.5.3",
+      "tagName": "latest",
+      "constraints": [
+        {
+          "impact": "patch",
+          "reason": "Appears in changelog section :bug: Bug Fix"
+        }
+      ],
+      "pkgJSONPath": "./packages/addon-dev/package.json"
     },
     "@embroider/addon-shim": {
       "oldVersion": "1.11.0"
@@ -13,17 +23,7 @@
       "oldVersion": "1.1.0"
     },
     "@embroider/compat": {
-      "impact": "patch",
-      "oldVersion": "4.1.29",
-      "newVersion": "4.1.30",
-      "tagName": "latest",
-      "constraints": [
-        {
-          "impact": "patch",
-          "reason": "Appears in changelog section :bug: Bug Fix"
-        }
-      ],
-      "pkgJSONPath": "./packages/compat/package.json"
+      "oldVersion": "4.1.30"
     },
     "@embroider/config-meta-loader": {
       "oldVersion": "1.0.1"
@@ -56,5 +56,5 @@
       "oldVersion": "1.8.2"
     }
   },
-  "description": "## Release (2026-11-27)\n\n* @embroider/compat 4.1.30 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/compat`\n  * [#2861](https://github.com/embroider-build/embroider/pull/2861) Detect babel-plugin-ember-template-compilation 3+ as the inline precompile plugin ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n\n#### Committers: 1\n- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n"
+  "description": "## Release (2026-11-28)\n\n* @embroider/addon-dev 8.5.3 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/addon-dev`\n  * [#2867](https://github.com/embroider-build/embroider/pull/2867) keep-assets: match assets under dot directories ([@aklkv](https://github.com/aklkv))\n\n#### Committers: 1\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n"
 }

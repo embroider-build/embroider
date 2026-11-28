@@ -1,5 +1,16 @@
 # Embroider Changelog
 
+## Release (2026-11-28)
+
+* @embroider/addon-dev 8.5.3 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/addon-dev`
+  * [#2867](https://github.com/embroider-build/embroider/pull/2867) keep-assets: match assets under dot directories ([@aklkv](https://github.com/aklkv))
+
+#### Committers: 1
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
 ## Release (2026-11-27)
 
 * @embroider/compat 4.1.30 (patch)

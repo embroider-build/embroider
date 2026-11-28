@@ -46,13 +46,62 @@ describe('plugins shared with optimizeDeps', () => {
   it('prebundle a dependency that requires JSON', async () => {
     const code = await prebundle(await optimizeDepsPlugins());
 
-    expect(code).toContain('list-item');
-    expect(code).toContain('map-value');
+    expect(code).toMatchInlineSnapshot(`
+      "//#region \\0rolldown/runtime.js
+      var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
+      //#endregion
+      //#region tests/fixtures/json-dependency/list.json
+      var require_list = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+      	module.exports = ["list-item"];
+      }));
+      //#endregion
+      //#region tests/fixtures/json-dependency/map.json
+      var require_map = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+      	module.exports = { "key": "map-value" };
+      }));
+      //#endregion
+      //#region tests/fixtures/json-dependency/index.js
+      var require_json_dependency = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+      	module.exports = {
+      		list: require_list(),
+      		map: require_map(),
+      		babel: "not run"
+      	};
+      }));
+      //#endregion
+      export default require_json_dependency();
+      "
+    `);
   });
 
   it("still run Babel on the dependency's JS", async () => {
     const code = await prebundle(await optimizeDepsPlugins([markRun]));
 
-    expect(code).toMatch(/babel: "run"/);
+    expect(code).toMatchInlineSnapshot(`
+      "//#region \\0rolldown/runtime.js
+      var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
+      //#endregion
+      //#region tests/fixtures/json-dependency/list.json
+      var require_list = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+      	module.exports = ["list-item"];
+      }));
+      //#endregion
+      //#region tests/fixtures/json-dependency/map.json
+      var require_map = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+      	module.exports = { "key": "map-value" };
+      }));
+      //#endregion
+      //#region tests/fixtures/json-dependency/index.js
+      var require_json_dependency = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+      	module.exports = {
+      		list: require_list(),
+      		map: require_map(),
+      		babel: "run"
+      	};
+      }));
+      //#endregion
+      export default require_json_dependency();
+      "
+    `);
   });
 });

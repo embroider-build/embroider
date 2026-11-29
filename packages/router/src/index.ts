@@ -127,8 +127,17 @@ class EmbroiderRouter extends EmberRouter {
       resolve!(
         (async () => {
           let token = waiter.beginAsync();
-          let { default: modules } = await bundle.load();
-          waiter.endAsync(token);
+          let modules: Record<string, unknown>;
+          try {
+            ({ default: modules } = await bundle.load());
+          } catch (error) {
+            // Forget the failed load, so the next transition into this bundle
+            // tries again instead of getting the same rejection.
+            this.registeredBundles.delete(bundle);
+            throw error;
+          } finally {
+            waiter.endAsync(token);
+          }
           /**
            * The app was torn down while we were loading,
            * so we don't need to proceed with what would otherwise be tossed work/effort.

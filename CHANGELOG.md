@@ -1,5 +1,20 @@
 # Embroider Changelog
 
+## Release (2026-11-29)
+
+* @embroider/router 4.0.1 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/router`
+  * [#2870](https://github.com/embroider-build/embroider/pull/2870) router: recover when a lazy bundle fails to load ([@aklkv](https://github.com/aklkv))
+
+#### :memo: Documentation
+* [#2446](https://github.com/embroider-build/embroider/pull/2446) Add quick links at the top for getting started in new projects ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+
+#### Committers: 2
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+- [@NullVoxPopuli](https://github.com/NullVoxPopuli)
+
 ## Release (2026-11-28)
 
 * @embroider/addon-dev 8.5.3 (patch)

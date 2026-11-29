@@ -66,9 +66,13 @@ appScenarios
             addon.publicEntrypoints([
               'components/**/*.js',
               'asset-examples/**/*.js',
+              'glob-examples/registry.js',
             ], {
               exclude: ['**/-excluded/**/*'],
             }),
+
+            // Listed before babel on purpose: it still runs after it.
+            addon.importMetaGlob(),
 
             addon.appReexports(['components/**/*.js'], {
               mapFilename: (name) => reexportMappings[name] || name,
@@ -138,6 +142,20 @@ appScenarios
         `,
       },
       src: {
+        'glob-examples': {
+          'registry.js': `
+            export const eager = import.meta.glob('./things/*', { eager: true });
+            export const lazy = import.meta.glob(['./later/*', '!./later/d.js']);
+          `,
+          things: {
+            'a.js': `export default 'a';`,
+            'b.gjs': `<template>b</template>`,
+          },
+          later: {
+            'c.js': `export default 'c';`,
+            'd.js': `export default 'd';`,
+          },
+        },
         components: {
           'single-file-component.gjs': `import Component from '@glimmer/component';
           import Button from './demo/button.js';
@@ -515,6 +533,15 @@ appScenarios
           expectFile('dist/components/demo/out.js').exists();
           expectFile('dist/components/demo/namespace-me.js').exists();
           expectFile('dist/components/-excluded/never-import-this.js').doesNotExist();
+        });
+
+        test('import.meta.glob is expanded before publishing', async function () {
+          let registry = expectFile('dist/glob-examples/registry.js');
+          registry.doesNotMatch('import.meta.glob');
+          registry.matches(`"./things/a.js": `);
+          registry.matches(`"./things/b.gjs": `);
+          registry.matches(/"\.\/later\/c\.js": \(\) => import\(/);
+          registry.doesNotMatch('"./later/d.js"');
         });
 
         test('the addon has expected app-reexports', async function () {

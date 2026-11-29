@@ -29,7 +29,12 @@ async function prebundle(plugins) {
     logLevel: 'silent',
   });
   const { output } = await build.generate({ format: 'esm' });
-  return output[0].code;
+  // CI installs the latest rolldown, whose runtime helper and comments change
+  // between releases, so keep only the code rendered for the fixture's modules.
+  return Object.entries(output[0].modules)
+    .filter(([id]) => !id.includes('\0'))
+    .map(([, { code }]) => code.replace(/^\/\/.*\n?/gm, '').trim())
+    .join('\n');
 }
 
 function markRun() {
@@ -47,30 +52,19 @@ describe('plugins shared with optimizeDeps', () => {
     const code = await prebundle(await optimizeDepsPlugins());
 
     expect(code).toMatchInlineSnapshot(`
-      "//#region \\0rolldown/runtime.js
-      var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
-      //#endregion
-      //#region tests/fixtures/json-dependency/list.json
-      var require_list = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+      "var require_list = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       	module.exports = ["list-item"];
       }));
-      //#endregion
-      //#region tests/fixtures/json-dependency/map.json
       var require_map = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       	module.exports = { "key": "map-value" };
       }));
-      //#endregion
-      //#region tests/fixtures/json-dependency/index.js
       var require_json_dependency = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       	module.exports = {
       		list: require_list(),
       		map: require_map(),
       		babel: "not run"
       	};
-      }));
-      //#endregion
-      export default require_json_dependency();
-      "
+      }));"
     `);
   });
 
@@ -78,30 +72,19 @@ describe('plugins shared with optimizeDeps', () => {
     const code = await prebundle(await optimizeDepsPlugins([markRun]));
 
     expect(code).toMatchInlineSnapshot(`
-      "//#region \\0rolldown/runtime.js
-      var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
-      //#endregion
-      //#region tests/fixtures/json-dependency/list.json
-      var require_list = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+      "var require_list = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       	module.exports = ["list-item"];
       }));
-      //#endregion
-      //#region tests/fixtures/json-dependency/map.json
       var require_map = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       	module.exports = { "key": "map-value" };
       }));
-      //#endregion
-      //#region tests/fixtures/json-dependency/index.js
       var require_json_dependency = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       	module.exports = {
       		list: require_list(),
       		map: require_map(),
       		babel: "run"
       	};
-      }));
-      //#endregion
-      export default require_json_dependency();
-      "
+      }));"
     `);
   });
 });

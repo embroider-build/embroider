@@ -128,7 +128,15 @@ function setupScenario(project: Project) {
       acceptance: {
         'lazy-routes-test.ts': `
           import { module, test, only } from "qunit";
-          import { click, currentURL, fillIn, visit } from "@ember/test-helpers";
+          import {
+            click,
+            currentURL,
+            fillIn,
+            getSettledState,
+            resetOnerror,
+            setupOnerror,
+            visit,
+          } from "@ember/test-helpers";
           import { setupApplicationTest } from "ember-qunit";
           import { getGlobalConfig, getOwnConfig } from "@embroider/macros";
           import type Resolver from "ember-resolver";
@@ -243,6 +251,43 @@ function setupScenario(project: Project) {
                 "split-me/child rendered",
               );
             });
+
+            if (!getOwnConfig<{ expectClassic: boolean }>().expectClassic) {
+              test("can enter a lazy route after its bundle failed to load", async function (assert) {
+                let bundles = (globalThis as any)._embroiderRouteBundles_ as {
+                  names: string[];
+                  load: () => Promise<unknown>;
+                }[];
+                let bundle = bundles.find((b) => b.names.includes("split-me"))!;
+                let load = bundle.load;
+                bundle.load = () => {
+                  bundle.load = load;
+                  return Promise.reject(new Error("bundle failed to load"));
+                };
+                // Every route in the bundle fails with it, and Ember reports
+                // the ones the transition doesn't wait for through onerror.
+                setupOnerror((error) => {
+                  if ((error as Error).message !== "bundle failed to load") throw error;
+                });
+
+                try {
+                  await assert.rejects(visit("/split-me"), /bundle failed to load/);
+                  assert.false(
+                    getSettledState().hasPendingWaiters,
+                    "the failed load leaves no pending waiter",
+                  );
+
+                  await visit("/split-me");
+                  assert.ok(
+                    document.querySelector("[data-test-split-me-index]"),
+                    "split-me/index rendered",
+                  );
+                } finally {
+                  bundle.load = load;
+                  resetOnerror();
+                }
+              });
+            }
           });
           module("Acceptance | lazy routes query params", function (hooks) {
             setupApplicationTest(hooks);

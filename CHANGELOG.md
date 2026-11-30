@@ -2,6 +2,22 @@
 
 ## Release (2026-11-30)
 
+* @embroider/addon-dev 8.6.0 (minor)
+* @embroider/vite 1.8.3 (patch)
+
+#### :rocket: Enhancement
+* `@embroider/addon-dev`
+  * [#2871](https://github.com/embroider-build/embroider/pull/2871) addon-dev: expand import.meta.glob before publishing ([@aklkv](https://github.com/aklkv))
+
+#### :bug: Bug Fix
+* `@embroider/vite`
+  * [#2865](https://github.com/embroider-build/embroider/pull/2865) vite: don't run shared plugins on JSON in optimizeDeps ([@aklkv](https://github.com/aklkv))
+
+#### Committers: 1
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
+## Release (2026-11-30)
+
 * @embroider/addon-dev 8.5.4 (patch)
 
 #### :bug: Bug Fix

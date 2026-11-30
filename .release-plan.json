@@ -1,14 +1,14 @@
 {
   "solution": {
     "@embroider/addon-dev": {
-      "impact": "patch",
-      "oldVersion": "8.5.3",
-      "newVersion": "8.5.4",
+      "impact": "minor",
+      "oldVersion": "8.5.4",
+      "newVersion": "8.6.0",
       "tagName": "latest",
       "constraints": [
         {
-          "impact": "patch",
-          "reason": "Appears in changelog section :bug: Bug Fix"
+          "impact": "minor",
+          "reason": "Appears in changelog section :rocket: Enhancement"
         }
       ],
       "pkgJSONPath": "./packages/addon-dev/package.json"
@@ -53,8 +53,18 @@
       "oldVersion": "1.4.2"
     },
     "@embroider/vite": {
-      "oldVersion": "1.8.2"
+      "impact": "patch",
+      "oldVersion": "1.8.2",
+      "newVersion": "1.8.3",
+      "tagName": "latest",
+      "constraints": [
+        {
+          "impact": "patch",
+          "reason": "Appears in changelog section :bug: Bug Fix"
+        }
+      ],
+      "pkgJSONPath": "./packages/vite/package.json"
     }
   },
-  "description": "## Release (2026-11-30)\n\n* @embroider/addon-dev 8.5.4 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/addon-dev`\n  * [#2872](https://github.com/embroider-build/embroider/pull/2872) addon-dev: require Node 20.19, like @embroider/core ([@aklkv](https://github.com/aklkv))\n\n#### Committers: 1\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n"
+  "description": "## Release (2026-11-30)\n\n* @embroider/addon-dev 8.6.0 (minor)\n* @embroider/vite 1.8.3 (patch)\n\n#### :rocket: Enhancement\n* `@embroider/addon-dev`\n  * [#2871](https://github.com/embroider-build/embroider/pull/2871) addon-dev: expand import.meta.glob before publishing ([@aklkv](https://github.com/aklkv))\n\n#### :bug: Bug Fix\n* `@embroider/vite`\n  * [#2865](https://github.com/embroider-build/embroider/pull/2865) vite: don't run shared plugins on JSON in optimizeDeps ([@aklkv](https://github.com/aklkv))\n\n#### Committers: 1\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n"
 }

@@ -22,9 +22,9 @@ async function optimizeDepsPlugins(babelPlugins = []) {
   return config.optimizeDeps.rolldownOptions.plugins;
 }
 
-async function prebundle(plugins) {
+async function prebundle(plugins, fixture = 'json-dependency') {
   const build = await rolldown({
-    input: join(__dirname, 'fixtures', 'json-dependency', 'index.js'),
+    input: join(__dirname, 'fixtures', fixture, 'index.js'),
     plugins,
     logLevel: 'silent',
   });
@@ -85,6 +85,34 @@ describe('plugins shared with optimizeDeps', () => {
       		babel: "run"
       	};
       }));"
+    `);
+  });
+
+  it('prebundle an ESM dependency that imports JSON, with and without an import attribute', async () => {
+    const code = await prebundle(await optimizeDepsPlugins(), 'json-esm');
+
+    expect(code).toMatchInlineSnapshot(`
+      "var list_default = ["list-item"];
+      var map_default = { key: "map-value" };
+      var json_esm_default = {
+      	list: list_default,
+      	map: map_default,
+      	babel: "not run"
+      };"
+    `);
+  });
+
+  it("still run Babel on the ESM dependency's JS", async () => {
+    const code = await prebundle(await optimizeDepsPlugins([markRun]), 'json-esm');
+
+    expect(code).toMatchInlineSnapshot(`
+      "var list_default = ["list-item"];
+      var map_default = { key: "map-value" };
+      var json_esm_default = {
+      	list: list_default,
+      	map: map_default,
+      	babel: "run"
+      };"
     `);
   });
 });

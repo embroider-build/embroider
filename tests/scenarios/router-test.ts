@@ -134,10 +134,15 @@ function setupScenario(project: Project) {
             fillIn,
             getSettledState,
             resetOnerror,
+            waitFor,
+            waitUntil,
             setupOnerror,
             visit,
           } from "@ember/test-helpers";
           import { setupApplicationTest } from "ember-qunit";
+          import { hbs } from "ember-cli-htmlbars";
+          import Route from "@ember/routing/route";
+          import { action } from "@ember/object";
           import { getGlobalConfig, getOwnConfig } from "@embroider/macros";
           import type Resolver from "ember-resolver";
 
@@ -286,6 +291,179 @@ function setupScenario(project: Project) {
                   bundle.load = load;
                   resetOnerror();
                 }
+              });
+
+              module("while a bundle loads", function (hooks) {
+                let loadingOrigins: (string | undefined)[] = [];
+                class ApplicationRoute extends Route {
+                  @action loading(_transition: unknown, originRoute?: Route) {
+                    loadingOrigins.push(originRoute?.routeName);
+                    return true;
+                  }
+                }
+
+                // Only here: an app-wide loading template also shows while the
+                // app boots, which changes what the failed-load test above sees.
+                hooks.beforeEach(function () {
+                  loadingOrigins = [];
+                  this.owner.register("route:application", ApplicationRoute);
+                  this.owner.register(
+                    "template:loading",
+                    hbs\`<div data-test-app-loading>loading the route</div>\`,
+                  );
+                });
+
+                let splitMeBundle = () =>
+                  ((globalThis as any)._embroiderRouteBundles_ as {
+                    names: string[];
+                    load: () => Promise<unknown>;
+                  }[]).find((b) => b.names.includes("split-me"))!;
+
+                // Holds the split-me bundle's next load until release() is called.
+                let holdSplitMe = () => {
+                  let bundle = splitMeBundle();
+                  let load = bundle.load;
+                  let release!: () => void;
+                  let gate = new Promise<void>((resolve) => (release = resolve));
+                  // Always release, or the router's waiter blocks later tests.
+                  let held = { started: false, release, restore: () => { release(); bundle.load = load; } };
+                  bundle.load = () => {
+                    held.started = true;
+                    bundle.load = load;
+                    return gate.then(() => load());
+                  };
+                  return held;
+                };
+
+                test("a slow bundle shows the nearest loading template", async function (assert) {
+                  await visit("/");
+                  let held = holdSplitMe();
+                  try {
+                    let visiting = visit("/split-me");
+                    await waitFor("[data-test-app-loading]");
+                    assert.ok(true, "the loading template shows while the bundle downloads");
+                    assert.deepEqual(
+                      loadingOrigins,
+                      ["application"],
+                      "loading actions run once, from the closest route that has loaded",
+                    );
+
+                    held.release();
+                    await visiting;
+                    assert.notOk(document.querySelector("[data-test-app-loading]"), "and goes away");
+                    assert.ok(
+                      document.querySelector("[data-test-split-me-index]"),
+                      "split-me/index rendered",
+                    );
+                  } finally {
+                    held.restore();
+                  }
+                });
+
+                test("a bundle that loads quickly doesn't flash the loading template", async function (assert) {
+                  await visit("/");
+                  await splitMeBundle().load();
+
+                  let seen = false;
+                  let observer = new MutationObserver(() => {
+                    seen ||= Boolean(document.querySelector("[data-test-app-loading]"));
+                  });
+                  observer.observe(document.body, { childList: true, subtree: true });
+                  await visit("/split-me");
+                  observer.disconnect();
+
+                  assert.false(seen, "no loading template");
+                  assert.ok(document.querySelector("[data-test-split-me-index]"), "split-me/index rendered");
+                });
+
+                test("a slow bundle that fails can be retried", async function (assert) {
+                  await visit("/");
+                  let bundle = splitMeBundle();
+                  let load = bundle.load;
+                  bundle.load = () => {
+                    bundle.load = load;
+                    return new Promise((_, reject) =>
+                      setTimeout(() => reject(new Error("bundle failed to load")), 250),
+                    );
+                  };
+                  setupOnerror((error) => {
+                    if ((error as Error).message !== "bundle failed to load") throw error;
+                  });
+
+                  try {
+                    let visiting = visit("/split-me");
+                    await waitFor("[data-test-app-loading]");
+                    await assert.rejects(visiting, /bundle failed to load/);
+
+                    await visit("/split-me");
+                    assert.ok(
+                      document.querySelector("[data-test-split-me-index]"),
+                      "split-me/index rendered",
+                    );
+                  } finally {
+                    bundle.load = load;
+                    resetOnerror();
+                  }
+                });
+
+                test("a transition that replaces the one waiting on the bundle doesn't get its loading state", async function (this: { owner: any }, assert) {
+                  await visit("/");
+                  let held = holdSplitMe();
+                  try {
+                    (this.owner.lookup("service:router") as any).transitionTo("split-me").catch(() => {});
+                    await waitUntil(() => held.started);
+                    let visiting = visit("/slow");
+                    await waitFor("[data-loading]");
+                    await new Promise((resolve) => setTimeout(resolve, 250));
+                    assert.deepEqual(loadingOrigins, ["slow"], "only Ember's own loading event for the slow route");
+                    assert.notOk(document.querySelector("[data-test-app-loading]"), "no loading template for the bundle");
+
+                    // visit() waits for the bundle's test waiter too.
+                    held.release();
+                    (globalThis as any).resolveSlowRoute({ message: "done" });
+                    await visiting;
+                    assert.ok(document.querySelector("[data-slow]"), "the slow route rendered");
+                  } finally {
+                    held.restore();
+                  }
+                });
+
+                test("a transition into a bundle that is already downloading shows the loading template", async function (this: { owner: any }, assert) {
+                  await visit("/");
+                  let held = holdSplitMe();
+                  try {
+                    // Starts the download outside a transition, as a LinkTo's active check can.
+                    (this.owner.lookup("router:main") as any)._routerMicrolib.getRoute("split-me");
+                    await new Promise((resolve) => setTimeout(resolve, 150));
+
+                    let visiting = visit("/split-me");
+                    await waitFor("[data-test-app-loading]");
+                    assert.ok(true, "the loading template shows");
+
+                    held.release();
+                    await visiting;
+                    assert.ok(document.querySelector("[data-test-split-me-index]"), "split-me/index rendered");
+                  } finally {
+                    held.restore();
+                  }
+                });
+
+                test("bundleLoadingDelay = null turns the loading state off", async function (this: { owner: any }, assert) {
+                  await visit("/");
+                  (this.owner.lookup("router:main") as any).bundleLoadingDelay = null;
+                  let held = holdSplitMe();
+                  try {
+                    let visiting = visit("/split-me");
+                    await new Promise((resolve) => setTimeout(resolve, 200));
+                    assert.notOk(document.querySelector("[data-test-app-loading]"), "no loading template");
+
+                    held.release();
+                    await visiting;
+                    assert.ok(document.querySelector("[data-test-split-me-index]"), "split-me/index rendered");
+                  } finally {
+                    held.restore();
+                  }
+                });
               });
             }
           });

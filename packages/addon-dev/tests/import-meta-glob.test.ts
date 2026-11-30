@@ -12,6 +12,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 
 import importMetaGlob from '../src/rollup-import-meta-glob';
+import gjs from '../src/rollup-gjs-plugin';
 
 const roots: string[] = [];
 
@@ -237,12 +238,14 @@ describe('importMetaGlob', () => {
     const registry = join(root, 'src/registry.js');
 
     const { code } = await transform(root, 'src/registry.js', {
-      input: 'with-query',
+      // An entry id that the plugin below resolves to registry.js with a query,
+      // the way some plugins add one.
+      input: 'registry-with-query',
       before: [
         {
           name: 'query-id',
           resolveId(source) {
-            if (source === 'with-query') return `${registry}?query`;
+            if (source === 'registry-with-query') return `${registry}?query`;
           },
           load(id) {
             if (id === `${registry}?query`)
@@ -358,38 +361,31 @@ describe('importMetaGlob', () => {
     `);
   });
 
-  test('a .gts importer is expanded once its template and types are compiled', async () => {
+  test('a .gts importer is expanded once its template is compiled', async () => {
     const root = project({
       'src/templates/application.gts': 'export default "application";\n',
       'src/templates/index.gts': 'export default "index";\n',
       'src/engine.gts': [
-        "const modules: Record<string, unknown> = import.meta.glob('./templates/*.gts', { eager: true });",
-        'export { modules };',
+        "export const modules = import.meta.glob('./templates/*.gts', { eager: true });",
         'export default <template>engine</template>;',
         '',
       ].join('\n'),
     });
 
     const { code } = await transform(root, 'src/engine.gts', {
-      after: [
-        {
-          name: 'compiles-gts',
-          transform(source, id) {
-            if (!id.endsWith('.gts')) return null;
-            return source
-              .replace(': Record<string, unknown>', '')
-              .replace(/<template>[\s\S]*?<\/template>/, '"compiled"');
-          },
-        },
-      ],
+      after: [gjs()],
     });
 
     expect(code).toMatchInlineSnapshot(`
       "import * as __embroider_glob_0_0 from "./templates/application.gts";
       import * as __embroider_glob_0_1 from "./templates/index.gts";
-      const modules = {"./templates/application.gts": __embroider_glob_0_0, "./templates/index.gts": __embroider_glob_0_1};
-      export { modules };
-      export default "compiled";
+      import { template as template_fd9b2463e5f141cfb5666b64daa1f11a } from "@ember/template-compiler";
+      export const modules = {"./templates/application.gts": __embroider_glob_0_0, "./templates/index.gts": __embroider_glob_0_1};
+      export default template_fd9b2463e5f141cfb5666b64daa1f11a(\`engine\`, {
+          eval () {
+              return eval(arguments[0]);
+          }
+      });
       "
     `);
   });

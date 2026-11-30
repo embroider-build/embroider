@@ -43,8 +43,7 @@ function embroiderBundles(): {
   return globalThis as ReturnType<typeof embroiderBundles>;
 }
 
-// The default is set on the prototype below rather than in a class field, so
-// that EmbroiderRouter.extend({ bundleLoadingDelay }) can override it.
+// Not a class field: its default is set on the prototype after the class.
 interface EmbroiderRouter {
   /**
     How long, in milliseconds, a lazy route or engine bundle can take to load
@@ -245,6 +244,10 @@ class EmbroiderRouter extends EmberRouter {
   }
 }
 
+// On the prototype rather than in a class field, so that
+// EmbroiderRouter.extend({ bundleLoadingDelay }) can override it. A class field
+// is assigned in the constructor and would win over what .extend() puts on the
+// prototype.
 EmbroiderRouter.prototype.bundleLoadingDelay = 100;
 
 export default EmbroiderRouter;

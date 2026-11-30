@@ -319,6 +319,81 @@ describe('importMetaGlob', () => {
     `);
   });
 
+  test('matches keep their extension, whatever it is', async () => {
+    const root = project({
+      'src/components/a.gjs': 'export default "a";\n',
+      'src/components/b.gts': 'export default "b";\n',
+      'src/components/c.ts': 'export default "c";\n',
+      'src/components/d.hbs': 'export default "d";\n',
+      'src/engine.js':
+        "export const modules = import.meta.glob('./components/*', { eager: true });\n",
+    });
+
+    const { code } = await transform(root, 'src/engine.js');
+
+    expect(code).toMatchInlineSnapshot(`
+      "import * as __embroider_glob_0_0 from "./components/a.gjs";
+      import * as __embroider_glob_0_1 from "./components/b.gts";
+      import * as __embroider_glob_0_2 from "./components/c.ts";
+      import * as __embroider_glob_0_3 from "./components/d.hbs";
+      export const modules = {"./components/a.gjs": __embroider_glob_0_0, "./components/b.gts": __embroider_glob_0_1, "./components/c.ts": __embroider_glob_0_2, "./components/d.hbs": __embroider_glob_0_3};
+      "
+    `);
+  });
+
+  test('a brace pattern picks the extensions it lists', async () => {
+    const root = project({
+      'src/components/a.gjs': 'export default "a";\n',
+      'src/components/b.gts': 'export default "b";\n',
+      'src/components/c.ts': 'export default "c";\n',
+      'src/engine.js':
+        "export const modules = import.meta.glob('./components/*.{gjs,gts}');\n",
+    });
+
+    const { code } = await transform(root, 'src/engine.js');
+
+    expect(code).toMatchInlineSnapshot(`
+      "export const modules = {"./components/a.gjs": () => import("./components/a.gjs"), "./components/b.gts": () => import("./components/b.gts")};
+      "
+    `);
+  });
+
+  test('a .gts importer is expanded once its template and types are compiled', async () => {
+    const root = project({
+      'src/templates/application.gts': 'export default "application";\n',
+      'src/templates/index.gts': 'export default "index";\n',
+      'src/engine.gts': [
+        "const modules: Record<string, unknown> = import.meta.glob('./templates/*.gts', { eager: true });",
+        'export { modules };',
+        'export default <template>engine</template>;',
+        '',
+      ].join('\n'),
+    });
+
+    const { code } = await transform(root, 'src/engine.gts', {
+      after: [
+        {
+          name: 'compiles-gts',
+          transform(source, id) {
+            if (!id.endsWith('.gts')) return null;
+            return source
+              .replace(': Record<string, unknown>', '')
+              .replace(/<template>[\s\S]*?<\/template>/, '"compiled"');
+          },
+        },
+      ],
+    });
+
+    expect(code).toMatchInlineSnapshot(`
+      "import * as __embroider_glob_0_0 from "./templates/application.gts";
+      import * as __embroider_glob_0_1 from "./templates/index.gts";
+      const modules = {"./templates/application.gts": __embroider_glob_0_0, "./templates/index.gts": __embroider_glob_0_1};
+      export { modules };
+      export default "compiled";
+      "
+    `);
+  });
+
   describe('fails the build', () => {
     test.each([
       [

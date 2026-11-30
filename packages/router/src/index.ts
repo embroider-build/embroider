@@ -6,7 +6,7 @@ import EmberRouter from '@ember/routing/router';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying, isDestroyed } from '@ember/destroyable';
 import { getOwner } from '@ember/owner';
-import { run } from '@ember/runloop';
+import { _backburner, schedule, scheduleOnce } from '@ember/runloop';
 import type Resolver from 'ember-resolver';
 
 interface GetRoute {
@@ -43,18 +43,16 @@ function embroiderBundles(): {
   return globalThis as ReturnType<typeof embroiderBundles>;
 }
 
-// Not a class field: its default is set on the prototype after the class.
-interface EmbroiderRouter {
-  /**
-    How long, in milliseconds, a lazy route or engine bundle can take to load
-    before the router shows a loading state. Set it to `null` to turn that off.
-  */
-  bundleLoadingDelay: number | null;
-}
-
 class EmbroiderRouter extends EmberRouter {
   private seenByRoute = new Set<string>();
   private registeredBundles = new Map<EmbroiderBundle, { promise: Promise<void>; loaded: boolean }>();
+  // Where each transition has had a loading event, Ember's own included, as
+  // the length of the route infos the event went to.
+  private loadingEventsAt = new WeakMap<object, Set<number>>();
+  private pendingBundles = 0;
+  private listeningToRunLoops = false;
+  private checkInThisRunLoop = () =>
+    scheduleOnce('routerTransitions', this as this & Internals, this.scheduleLoadingEvent);
 
   private lazyRoute(this: this & Internals, routeName: string): EmbroiderBundle | undefined {
     let bundles = embroiderBundles();
@@ -122,11 +120,20 @@ class EmbroiderRouter extends EmberRouter {
     let microLib = this._routerMicrolib;
     if (!microLib.getRoute.isEmbroiderRouterHandler) {
       microLib.getRoute = this._handlerResolver(microLib.getRoute.bind(microLib));
+      let triggerEvent = microLib.triggerEvent;
+      microLib.triggerEvent = (routeInfos, ignoreFailure, name, args) => {
+        let [transition] = args;
+        if (name === 'loading' && typeof transition === 'object' && transition) {
+          let at = this.loadingEventsAt.get(transition) ?? new Set();
+          this.loadingEventsAt.set(transition, at.add(routeInfos.length));
+        }
+        return triggerEvent.call(microLib, routeInfos, ignoreFailure, name, args);
+      };
     }
     return isSetup;
   }
 
-  private registerBundle(this: this & Internals, bundle: EmbroiderBundle) {
+  private registerBundle(bundle: EmbroiderBundle) {
     let entry = this.registeredBundles.get(bundle);
     if (entry) {
       return entry.promise;
@@ -142,8 +149,8 @@ class EmbroiderRouter extends EmberRouter {
        * SAFETY: `registerBundle` can *only* be called if an owner exists (normally it's potentially undefined)
        */
       const owner = getOwner(this)!;
-      // Stopped when the bundle arrives, so a fast load never shows a loading state.
-      let stopLoadingState = this.showLoadingStateWhileSlow(bundle);
+      this.pendingBundles++;
+      this.listenToRunLoops(true);
       resolve!(
         (async () => {
           let token = waiter.beginAsync();
@@ -156,7 +163,9 @@ class EmbroiderRouter extends EmberRouter {
             this.registeredBundles.delete(bundle);
             throw error;
           } finally {
-            stopLoadingState?.();
+            if (--this.pendingBundles === 0) {
+              this.listenToRunLoops(false);
+            }
             waiter.endAsync(token);
           }
           /**
@@ -176,53 +185,46 @@ class EmbroiderRouter extends EmberRouter {
     }
   }
 
-  // Checks after bundleLoadingDelay, and again until stopped, whether a
-  // transition is waiting on the bundle, and shows a loading state for each one
-  // that is. A transition can start waiting on a load that is already under
-  // way: when a slow parent route resolves, or when the load was started by an
-  // earlier transition or outside one. Plain timers, not the run loop's, so
-  // settled() never waits on them.
-  private showLoadingStateWhileSlow(this: this & Internals, bundle: EmbroiderBundle): (() => void) | undefined {
-    const delay = this.bundleLoadingDelay;
-    if (typeof delay !== 'number') return undefined;
-    let shownFor: Transition | undefined;
-    let timer: ReturnType<typeof setTimeout>;
-    let check = () => {
-      if (isDestroying(this) || isDestroyed(this)) return;
-      let transition = this.transitionWaitingOn(bundle);
-      if (transition && transition !== shownFor) {
-        shownFor = transition;
-        this.enterLoadingState(transition);
-      }
-      // At least 50 ms apart, so a delay of 0 doesn't spin.
-      timer = setTimeout(check, Math.max(delay, 50));
-    };
-    timer = setTimeout(check, delay);
-    return () => clearTimeout(timer);
-  }
-
-  // The active transition, if it's waiting on this bundle right now. Not while
-  // it's still resolving a route above the bundle's, where Ember handles
-  // loading itself.
-  private transitionWaitingOn(this: this & Internals, bundle: EmbroiderBundle): Transition | undefined {
-    let transition = this._routerMicrolib.activeTransition;
-    let waitingOn = transition?.routeInfos[transition.resolveIndex];
-    if (waitingOn && (this.lazyRoute(waitingOn.name) ?? this.lazyEngine(waitingOn.name)) === bundle) {
-      return transition;
+  // While a bundle downloads, checks in every run loop whether a transition has
+  // started waiting on it, the way Ember checks each route as it starts to
+  // resolve. A transition can get there in a later run loop than the one that
+  // started the download, after a slow parent route.
+  private listenToRunLoops(listen: boolean) {
+    if (listen === this.listeningToRunLoops) return;
+    this.listeningToRunLoops = listen;
+    if (listen) {
+      _backburner.on('begin', this.checkInThisRunLoop);
+    } else {
+      _backburner.off('begin', this.checkInThisRunLoop);
     }
-    return undefined;
   }
 
-  // While a bundle loads, the route being entered doesn't exist yet, so Ember
-  // can't enter its loading substate the way it does for a slow model hook.
-  // Triggering Ember's loading event from the closest route that has loaded
-  // enters the nearest loading route or substate above it instead.
-  private enterLoadingState(transition: Transition) {
-    // Ember passes the route that is loading. That one doesn't exist yet, so
-    // pass the closest one that does.
+  willDestroy() {
+    this.listenToRunLoops(false);
+    super.willDestroy();
+  }
+
+  // A lazy route doesn't exist until its bundle arrives, so Ember can't schedule
+  // a loading event for it the way it does for a route with a slow model hook.
+  // This schedules one in the same queue, behind any Ember has already queued,
+  // so that a transition Ember already gave one at this point doesn't get a
+  // second.
+  private scheduleLoadingEvent(this: this & Internals) {
+    schedule('routerTransitions', this, this.enterLoadingStateIfWaiting);
+  }
+
+  // Triggering the event from the closest route that has loaded enters the
+  // nearest loading route or substate above the one being waited on.
+  private enterLoadingStateIfWaiting(this: this & Internals) {
+    if (isDestroying(this) || isDestroyed(this)) return;
+    let transition = this._routerMicrolib.activeTransition;
+    if (!transition || this.loadingEventsAt.get(transition)?.has(transition.resolveIndex + 1)) return;
+    let waitingOn = transition.routeInfos[transition.resolveIndex];
+    let bundle = waitingOn && (this.lazyRoute(waitingOn.name) ?? this.lazyEngine(waitingOn.name));
+    if (!bundle || this.registeredBundles.get(bundle)?.loaded) return;
     let loaded = transition.routeInfos[transition.resolveIndex - 1];
     let originRoute = loaded?.route ?? loaded?.bucket?.route;
-    run(() => transition.trigger(true, 'loading', transition, originRoute));
+    transition.trigger(true, 'loading', transition, originRoute);
   }
 
   private _handlerResolver(this: this & Internals, original: (name: string) => unknown) {
@@ -233,6 +235,7 @@ class EmbroiderRouter extends EmberRouter {
         if (this.registeredBundles.get(bundle)?.loaded) {
           return original(name);
         } else {
+          this.checkInThisRunLoop();
           return this.registerBundle(bundle).then(() => original(name));
         }
       } else {
@@ -243,11 +246,5 @@ class EmbroiderRouter extends EmberRouter {
     return handler;
   }
 }
-
-// On the prototype rather than in a class field, so that
-// EmbroiderRouter.extend({ bundleLoadingDelay }) can override it. A class field
-// is assigned in the constructor and would win over what .extend() puts on the
-// prototype.
-EmbroiderRouter.prototype.bundleLoadingDelay = 100;
 
 export default EmbroiderRouter;

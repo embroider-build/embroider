@@ -295,7 +295,12 @@ function setupScenario(project: Project) {
 
               module("while a bundle loads", function (hooks) {
                 let loadingOrigins: (string | undefined)[] = [];
+                let applicationModel: Promise<unknown> | undefined;
                 class ApplicationRoute extends Route {
+                  model() {
+                    return applicationModel;
+                  }
+
                   @action loading(_transition: unknown, originRoute?: Route) {
                     loadingOrigins.push(originRoute?.routeName);
                     return true;
@@ -306,6 +311,7 @@ function setupScenario(project: Project) {
                 // app boots, which changes what the failed-load test above sees.
                 hooks.beforeEach(function () {
                   loadingOrigins = [];
+                  applicationModel = undefined;
                   this.owner.register("route:application", ApplicationRoute);
                   this.owner.register(
                     "template:loading",
@@ -335,7 +341,7 @@ function setupScenario(project: Project) {
                   return held;
                 };
 
-                test("a slow bundle shows the nearest loading template", async function (assert) {
+                test("a bundle that is still downloading shows the nearest loading template", async function (assert) {
                   await visit("/");
                   let held = holdSplitMe();
                   try {
@@ -360,9 +366,10 @@ function setupScenario(project: Project) {
                   }
                 });
 
-                test("a bundle that loads quickly doesn't flash the loading template", async function (assert) {
+                test("a bundle that has already loaded doesn't enter a loading state", async function (assert) {
+                  await visit("/split-me");
                   await visit("/");
-                  await splitMeBundle().load();
+                  loadingOrigins = [];
 
                   let seen = false;
                   let observer = new MutationObserver(() => {
@@ -373,10 +380,11 @@ function setupScenario(project: Project) {
                   observer.disconnect();
 
                   assert.false(seen, "no loading template");
+                  assert.deepEqual(loadingOrigins, [], "no loading actions");
                   assert.ok(document.querySelector("[data-test-split-me-index]"), "split-me/index rendered");
                 });
 
-                test("a slow bundle that fails can be retried", async function (assert) {
+                test("a bundle that fails while the loading template shows can be retried", async function (assert) {
                   await visit("/");
                   let bundle = splitMeBundle();
                   let load = bundle.load;
@@ -406,22 +414,24 @@ function setupScenario(project: Project) {
                   }
                 });
 
-                test("a transition that replaces the one waiting on the bundle doesn't get its loading state", async function (this: { owner: any }, assert) {
+                test("a transition that replaces the one waiting on the bundle only gets its own loading state", async function (this: { owner: any }, assert) {
                   await visit("/");
                   let held = holdSplitMe();
                   try {
                     (this.owner.lookup("service:router") as any).transitionTo("split-me").catch(() => {});
-                    await waitUntil(() => held.started);
+                    await waitFor("[data-test-app-loading]");
                     let visiting = visit("/slow");
                     await waitFor("[data-loading]");
-                    await new Promise((resolve) => setTimeout(resolve, 250));
-                    assert.deepEqual(loadingOrigins, ["slow"], "only Ember's own loading event for the slow route");
-                    assert.notOk(document.querySelector("[data-test-app-loading]"), "no loading template for the bundle");
 
                     // visit() waits for the bundle's test waiter too.
                     held.release();
                     (globalThis as any).resolveSlowRoute({ message: "done" });
                     await visiting;
+                    assert.deepEqual(
+                      loadingOrigins,
+                      ["application", "slow"],
+                      "one loading event for the bundle, then Ember's own for the slow route",
+                    );
                     assert.ok(document.querySelector("[data-slow]"), "the slow route rendered");
                   } finally {
                     held.restore();
@@ -434,11 +444,10 @@ function setupScenario(project: Project) {
                   try {
                     // Starts the download outside a transition, as a LinkTo's active check can.
                     (this.owner.lookup("router:main") as any)._routerMicrolib.getRoute("split-me");
-                    await new Promise((resolve) => setTimeout(resolve, 150));
 
                     let visiting = visit("/split-me");
                     await waitFor("[data-test-app-loading]");
-                    assert.ok(true, "the loading template shows");
+                    assert.deepEqual(loadingOrigins, ["application"], "the loading actions ran");
 
                     held.release();
                     await visiting;
@@ -448,17 +457,44 @@ function setupScenario(project: Project) {
                   }
                 });
 
-                test("bundleLoadingDelay = null turns the loading state off", async function (this: { owner: any }, assert) {
-                  await visit("/");
-                  (this.owner.lookup("router:main") as any).bundleLoadingDelay = null;
+                test("a lazy route behind a slow application model gets a loading event once the model resolves", async function (assert) {
+                  let resolveModel!: () => void;
+                  applicationModel = new Promise<void>((resolve) => (resolveModel = resolve));
                   let held = holdSplitMe();
                   try {
                     let visiting = visit("/split-me");
-                    await new Promise((resolve) => setTimeout(resolve, 200));
-                    assert.notOk(document.querySelector("[data-test-app-loading]"), "no loading template");
+                    await waitUntil(() => loadingOrigins.length === 1);
+                    assert.notOk(
+                      document.querySelector("[data-test-app-loading]"),
+                      "Ember's event for the application model can't use the application's own loading template",
+                    );
+
+                    resolveModel();
+                    await waitFor("[data-test-app-loading]");
+                    assert.deepEqual(
+                      loadingOrigins,
+                      ["application", "application"],
+                      "Ember's for the model, then the router's for the bundle",
+                    );
 
                     held.release();
                     await visiting;
+                    assert.ok(document.querySelector("[data-test-split-me-index]"), "split-me/index rendered");
+                  } finally {
+                    resolveModel();
+                    held.restore();
+                  }
+                });
+
+                test("booting straight into a lazy route has one loading event", async function (assert) {
+                  let held = holdSplitMe();
+                  try {
+                    let visiting = visit("/split-me");
+                    await waitFor("[data-test-app-loading]");
+
+                    held.release();
+                    await visiting;
+                    assert.deepEqual(loadingOrigins, ["application"], "one event, not one each from Ember and the router");
                     assert.ok(document.querySelector("[data-test-split-me-index]"), "split-me/index rendered");
                   } finally {
                     held.restore();

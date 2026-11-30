@@ -1,7 +1,17 @@
 {
   "solution": {
     "@embroider/addon-dev": {
-      "oldVersion": "8.5.3"
+      "impact": "patch",
+      "oldVersion": "8.5.3",
+      "newVersion": "8.5.4",
+      "tagName": "latest",
+      "constraints": [
+        {
+          "impact": "patch",
+          "reason": "Appears in changelog section :bug: Bug Fix"
+        }
+      ],
+      "pkgJSONPath": "./packages/addon-dev/package.json"
     },
     "@embroider/addon-shim": {
       "oldVersion": "1.11.0"
@@ -34,17 +44,7 @@
       "oldVersion": "0.2.0"
     },
     "@embroider/router": {
-      "impact": "patch",
-      "oldVersion": "4.0.0",
-      "newVersion": "4.0.1",
-      "tagName": "latest",
-      "constraints": [
-        {
-          "impact": "patch",
-          "reason": "Appears in changelog section :bug: Bug Fix"
-        }
-      ],
-      "pkgJSONPath": "./packages/router/package.json"
+      "oldVersion": "4.0.1"
     },
     "@embroider/shared-internals": {
       "oldVersion": "3.2.1"
@@ -56,5 +56,5 @@
       "oldVersion": "1.8.2"
     }
   },
-  "description": "## Release (2026-11-29)\n\n* @embroider/router 4.0.1 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/router`\n  * [#2870](https://github.com/embroider-build/embroider/pull/2870) router: recover when a lazy bundle fails to load ([@aklkv](https://github.com/aklkv))\n\n#### :memo: Documentation\n* [#2446](https://github.com/embroider-build/embroider/pull/2446) Add quick links at the top for getting started in new projects ([@NullVoxPopuli](https://github.com/NullVoxPopuli))\n\n#### Committers: 2\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n- [@NullVoxPopuli](https://github.com/NullVoxPopuli)\n"
+  "description": "## Release (2026-11-30)\n\n* @embroider/addon-dev 8.5.4 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/addon-dev`\n  * [#2872](https://github.com/embroider-build/embroider/pull/2872) addon-dev: require Node 20.19, like @embroider/core ([@aklkv](https://github.com/aklkv))\n\n#### Committers: 1\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n"
 }

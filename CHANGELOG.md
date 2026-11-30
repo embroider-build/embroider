@@ -1,5 +1,16 @@
 # Embroider Changelog
 
+## Release (2026-11-30)
+
+* @embroider/addon-dev 8.5.4 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/addon-dev`
+  * [#2872](https://github.com/embroider-build/embroider/pull/2872) addon-dev: require Node 20.19, like @embroider/core ([@aklkv](https://github.com/aklkv))
+
+#### Committers: 1
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
 ## Release (2026-11-29)
 
 * @embroider/router 4.0.1 (patch)

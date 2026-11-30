@@ -1098,6 +1098,13 @@ export class Resolver {
       return request;
     }
 
+    if (specifier.startsWith('virtual:')) {
+      // Vite and Rollup plugins use the "virtual:" prefix for modules that
+      // do not exist on disk. They are not packages, so the rules for
+      // explicit dependencies do not apply.
+      return logTransition('beforeResolve: virtual: prefix', request);
+    }
+
     let packageName = getPackageName(specifier);
     if (!packageName) {
       let absoluteSpecifier = resolve(dirname(fromFile), specifier);

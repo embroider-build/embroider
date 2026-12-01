@@ -29,7 +29,7 @@ function setupScenario(project: Project) {
             }
           });
 
-        return compatBuild(app, buildOnce, { splitAtRoutes: ['split-me', 'parent.lazy-child'] });
+        return compatBuild(app, buildOnce, { splitAtRoutes: ['split-me', 'parent.lazy-child', 'parent.lazy-redirect'] });
       };
     `,
     app: {
@@ -83,6 +83,17 @@ function setupScenario(project: Project) {
             }
           }
         `,
+        parent: {
+          'lazy-redirect.ts': `
+            import Route from "@ember/routing/route";
+            import { getOwner } from "@ember/owner";
+            export default class LazyRedirectRoute extends Route {
+              beforeModel() {
+                (getOwner(this) as any).lookup("service:router").transitionTo("index");
+              }
+            }
+          `,
+        },
         'slow.ts': `
           import Route from "@ember/routing/route";
           export default class SlowRoute extends Route {
@@ -138,6 +149,7 @@ function setupScenario(project: Project) {
             this.route('slow');
             this.route('parent', function () {
               this.route('lazy-child');
+              this.route('lazy-redirect');
             });
           });
         `,
@@ -152,6 +164,7 @@ function setupScenario(project: Project) {
             fillIn,
             getSettledState,
             resetOnerror,
+            settled,
             waitFor,
             waitUntil,
             setupOnerror,
@@ -578,6 +591,150 @@ function setupScenario(project: Project) {
                   }
                 });
 
+                test("an aborted transition leaves the app where Ember leaves it for a slow model", async function (this: { owner: any }, assert) {
+                  let router = this.owner.lookup("service:router") as any;
+                  let abortWhileLoading = async (
+                    routeName: string,
+                    loadingSelector: string,
+                    finish: () => void,
+                  ) => {
+                    await visit("/");
+                    let transition = router.transitionTo(routeName);
+                    transition.catch(() => {});
+                    await waitFor(loadingSelector);
+                    transition.abort();
+                    finish();
+                    await settled();
+                    return {
+                      url: currentURL(),
+                      loadingShows: Boolean(document.querySelector(loadingSelector)),
+                    };
+                  };
+
+                  let slow = await abortWhileLoading("slow", "[data-loading]", () =>
+                    (globalThis as any).resolveSlowRoute({ message: "done" }),
+                  );
+                  loadingOrigins = [];
+                  let held = holdSplitMe();
+                  try {
+                    let lazy = await abortWhileLoading("split-me", "[data-test-app-loading]", () =>
+                      held.release(),
+                    );
+                    assert.deepEqual(lazy, slow, "the same URL and loading state as after a slow model");
+                    assert.deepEqual(loadingOrigins, ["application"], "no loading event after the abort");
+
+                    await visit("/split-me");
+                    assert.ok(document.querySelector("[data-test-split-me-index]"), "the route can still be entered");
+                  } finally {
+                    held.restore();
+                  }
+                });
+
+                test("a lazy route that redirects once its bundle arrives ends up where it redirects", async function (assert) {
+                  await visit("/parent");
+                  loadingOrigins = [];
+                  let held = holdBundle("parent.lazy-redirect");
+                  try {
+                    let visiting = visit("/parent/lazy-redirect");
+                    await waitFor("[data-parent-child-loading]");
+
+                    held.release();
+                    await visiting;
+                    assert.strictEqual(currentURL(), "/", "redirected");
+                    assert.notOk(document.querySelector("[data-parent-child-loading]"), "no loading template left");
+                    assert.deepEqual(loadingOrigins, ["parent"], "one loading event, for the bundle");
+                  } finally {
+                    held.restore();
+                  }
+                });
+
+                test("a query-param-only transition doesn't enter a loading state while another bundle downloads", async function (this: { owner: any }, assert) {
+                  await visit("/split-me");
+                  loadingOrigins = [];
+                  let held = holdBundle("parent.lazy-child");
+                  let seen = false;
+                  let observer = new MutationObserver(() => {
+                    seen ||= Boolean(document.querySelector("[data-test-app-loading], [data-parent-child-loading]"));
+                  });
+                  try {
+                    // Starts the other download outside a transition, as a LinkTo's active check can.
+                    (this.owner.lookup("router:main") as any)._routerMicrolib.getRoute("parent.lazy-child");
+                    observer.observe(document.body, { childList: true, subtree: true });
+
+                    let changing = fillIn("#name-input", "ed");
+                    await waitUntil(() => currentURL() === "/split-me?name=ed");
+                    held.release();
+                    await changing;
+
+                    assert.false(seen, "no loading template");
+                    assert.deepEqual(loadingOrigins, [], "no loading actions");
+                  } finally {
+                    observer.disconnect();
+                    held.restore();
+                  }
+                });
+
+                test("two bundles downloading at once only give the waiting transition a loading state", async function (this: { owner: any }, assert) {
+                  await visit("/");
+                  loadingOrigins = [];
+                  let heldSplitMe = holdSplitMe();
+                  let heldChild = holdBundle("parent.lazy-child");
+                  try {
+                    (this.owner.lookup("router:main") as any)._routerMicrolib.getRoute("split-me");
+                    let visiting = visit("/parent/lazy-child");
+                    await waitFor("[data-parent-child-loading]");
+
+                    heldSplitMe.release();
+                    await new Promise((resolve) => setTimeout(resolve, 50));
+                    assert.ok(document.querySelector("[data-parent-child-loading]"), "still waiting on its own bundle");
+                    assert.deepEqual(loadingOrigins, ["parent"], "no event for the other bundle");
+
+                    heldChild.release();
+                    await visiting;
+                    assert.ok(document.querySelector("[data-lazy-child]"), "the lazy child rendered");
+
+                    await visit("/split-me");
+                    assert.deepEqual(loadingOrigins, ["parent"], "the other bundle had already loaded");
+                  } finally {
+                    heldSplitMe.restore();
+                    heldChild.restore();
+                  }
+                });
+
+                test("a bundle that fails shows the error template instead of the loading one", async function (this: { owner: any }, assert) {
+                  this.owner.register(
+                    "template:error",
+                    hbs\`<div data-test-app-error>{{@model.message}}</div>\`,
+                  );
+                  await visit("/");
+                  let bundle = splitMeBundle();
+                  let load = bundle.load;
+                  bundle.load = () => {
+                    bundle.load = load;
+                    return new Promise((_, reject) =>
+                      setTimeout(() => reject(new Error("bundle failed to load")), 100),
+                    );
+                  };
+                  setupOnerror((error) => {
+                    if ((error as Error).message !== "bundle failed to load") throw error;
+                  });
+
+                  try {
+                    let visiting = visit("/split-me").catch(() => {});
+                    await waitFor("[data-test-app-loading]");
+                    await waitFor("[data-test-app-error]");
+                    assert.notOk(document.querySelector("[data-test-app-loading]"), "the loading template is gone");
+                    assert.ok(
+                      document.querySelector("[data-test-app-error]")!.textContent!.includes("bundle failed to load"),
+                      "the error template shows the error",
+                    );
+                    await visiting;
+                  } finally {
+                    bundle.load = load;
+                    resetOnerror();
+                  }
+                });
+
                 test("booting straight into a lazy route has one loading event", async function (assert) {
                   let held = holdSplitMe();
                   try {
@@ -681,7 +838,7 @@ tsAppScenarios
                 }
               });
 
-            return compatBuild(app, buildOnce, { splitAtRoutes: ['split-me', 'parent.lazy-child'] });
+            return compatBuild(app, buildOnce, { splitAtRoutes: ['split-me', 'parent.lazy-child', 'parent.lazy-redirect'] });
           };
         `,
     });
@@ -753,7 +910,7 @@ tsAppClassicScenarios
 
         return maybeEmbroider(app, {
           staticInvokables: true,
-          splitAtRoutes: ['split-me', 'parent.lazy-child'],
+          splitAtRoutes: ['split-me', 'parent.lazy-child', 'parent.lazy-redirect'],
         });
       };
     `,

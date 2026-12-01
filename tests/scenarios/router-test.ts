@@ -29,7 +29,7 @@ function setupScenario(project: Project) {
             }
           });
 
-        return compatBuild(app, buildOnce, { splitAtRoutes: ['split-me'] });
+        return compatBuild(app, buildOnce, { splitAtRoutes: ['split-me', 'parent.lazy-child'] });
       };
     `,
     app: {
@@ -74,6 +74,15 @@ function setupScenario(project: Project) {
               export default class SplitMeIndexRoute extends Route {}
             `,
         },
+        'parent.ts': `
+          import Route from "@ember/routing/route";
+          export default class ParentRoute extends Route {
+            model() {
+              // A test can make the parent slow by setting this to a promise.
+              return (globalThis as any).parentModel;
+            }
+          }
+        `,
         'slow.ts': `
           import Route from "@ember/routing/route";
           export default class SlowRoute extends Route {
@@ -106,6 +115,12 @@ function setupScenario(project: Project) {
         },
         'slow.hbs': `<div data-slow>{{@model.message}}</div>`,
         'slow-loading.hbs': `<div data-loading>loading</div>`,
+        'parent.hbs': `<div data-parent>{{outlet}}</div>`,
+        'parent-loading.hbs': `<div data-parent-loading>loading parent</div>`,
+        parent: {
+          'loading.hbs': `<div data-parent-child-loading>loading a child of parent</div>`,
+          'lazy-child.hbs': `<div data-lazy-child>lazy child</div>`,
+        },
       },
       'router.ts': `
           import EmberRouter from '@embroider/router';
@@ -121,6 +136,9 @@ function setupScenario(project: Project) {
               this.route('child');
             });
             this.route('slow');
+            this.route('parent', function () {
+              this.route('lazy-child');
+            });
           });
         `,
     },
@@ -319,15 +337,16 @@ function setupScenario(project: Project) {
                   );
                 });
 
-                let splitMeBundle = () =>
+                let routeBundle = (name: string) =>
                   ((globalThis as any)._embroiderRouteBundles_ as {
                     names: string[];
                     load: () => Promise<unknown>;
-                  }[]).find((b) => b.names.includes("split-me"))!;
+                  }[]).find((b) => b.names.includes(name))!;
+                let splitMeBundle = () => routeBundle("split-me");
 
-                // Holds the split-me bundle's next load until release() is called.
-                let holdSplitMe = () => {
-                  let bundle = splitMeBundle();
+                // Holds the named route's bundle's next load until release() is called.
+                let holdBundle = (name: string) => {
+                  let bundle = routeBundle(name);
                   let load = bundle.load;
                   let release!: () => void;
                   let gate = new Promise<void>((resolve) => (release = resolve));
@@ -340,6 +359,7 @@ function setupScenario(project: Project) {
                   };
                   return held;
                 };
+                let holdSplitMe = () => holdBundle("split-me");
 
                 test("a bundle that is still downloading shows the nearest loading template", async function (assert) {
                   await visit("/");
@@ -486,6 +506,78 @@ function setupScenario(project: Project) {
                   }
                 });
 
+                for (let [from, when] of [
+                  ["/parent", "has already loaded"],
+                  ["/", "loads in the same transition"],
+                ] as const) {
+                  test(\`a lazy child shows its parent's child loading substate when the parent \${when}\`, async function (assert) {
+                    await visit(from);
+                    loadingOrigins = [];
+                    let held = holdBundle("parent.lazy-child");
+                    // Any loading template of a route that has finished, at any point.
+                    let seen = new Set<string>();
+                    let observer = new MutationObserver(() => {
+                      for (let selector of ["[data-parent-loading]", "[data-test-app-loading]"]) {
+                        if (document.querySelector(selector)) seen.add(selector);
+                      }
+                    });
+                    observer.observe(document.body, { childList: true, subtree: true });
+                    try {
+                      let visiting = visit("/parent/lazy-child");
+                      await waitFor("[data-parent-child-loading]");
+                      assert.ok(document.querySelector("[data-parent]"), "the parent stays rendered");
+                      assert.deepEqual(loadingOrigins, ["parent"], "one loading event, from the parent");
+
+                      held.release();
+                      await visiting;
+                      assert.deepEqual(
+                        [...seen],
+                        [],
+                        "neither the parent nor the application entered its own loading state",
+                      );
+                      assert.ok(document.querySelector("[data-lazy-child]"), "the lazy child rendered");
+                      assert.notOk(
+                        document.querySelector("[data-parent-child-loading]"),
+                        "and the loading substate is gone",
+                      );
+                    } finally {
+                      observer.disconnect();
+                      held.restore();
+                    }
+                  });
+                }
+
+                test("a parent with a slow model leaves its own loading substate once it finishes", async function (assert) {
+                  await visit("/");
+                  loadingOrigins = [];
+                  let resolveParent!: () => void;
+                  (globalThis as any).parentModel = new Promise<void>((resolve) => (resolveParent = resolve));
+                  let held = holdBundle("parent.lazy-child");
+                  try {
+                    let visiting = visit("/parent/lazy-child");
+                    await waitFor("[data-parent-loading]");
+                    assert.ok(true, "Ember's loading substate for the parent's own model");
+
+                    resolveParent();
+                    await waitFor("[data-parent-child-loading]");
+                    assert.notOk(document.querySelector("[data-parent-loading]"), "the finished parent left it");
+                    assert.ok(document.querySelector("[data-parent]"), "and rendered");
+                    assert.deepEqual(
+                      loadingOrigins,
+                      ["parent", "parent"],
+                      "Ember's event for the parent's model, then the router's for the child's bundle",
+                    );
+
+                    held.release();
+                    await visiting;
+                    assert.ok(document.querySelector("[data-lazy-child]"), "the lazy child rendered");
+                  } finally {
+                    resolveParent();
+                    (globalThis as any).parentModel = undefined;
+                    held.restore();
+                  }
+                });
+
                 test("booting straight into a lazy route has one loading event", async function (assert) {
                   let held = holdSplitMe();
                   try {
@@ -589,7 +681,7 @@ tsAppScenarios
                 }
               });
 
-            return compatBuild(app, buildOnce, { splitAtRoutes: ['split-me'] });
+            return compatBuild(app, buildOnce, { splitAtRoutes: ['split-me', 'parent.lazy-child'] });
           };
         `,
     });
@@ -661,7 +753,7 @@ tsAppClassicScenarios
 
         return maybeEmbroider(app, {
           staticInvokables: true,
-          splitAtRoutes: ['split-me'],
+          splitAtRoutes: ['split-me', 'parent.lazy-child'],
         });
       };
     `,

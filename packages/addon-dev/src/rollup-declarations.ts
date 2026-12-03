@@ -117,7 +117,7 @@ export default function rollupDeclarationsPlugin(
 
         if (!commandToRun) return;
 
-        let { exitCode, escapedCommand } = await execa.command(commandToRun, {
+        let result = await execa.command(commandToRun, {
           // using stdio: inherit is the only way to retain color output from the
           // underlying tsc process.
           // However, the viewer of the error will not know which plugin it comes from.
@@ -127,10 +127,18 @@ export default function rollupDeclarationsPlugin(
           // Without reject, execa would throw a hard exception
           reject: false,
         });
+        let { exitCode, escapedCommand, failed } = result;
 
-        if (exitCode > 0) {
+        // `failed` also covers a command that was killed by a signal or could
+        // not be spawned, neither of which has an exit code
+        if (failed) {
           ranInWatchMode = false;
           let msg = `Failed to generate declarations via \`${escapedCommand}\``;
+
+          if (exitCode === undefined) {
+            // the command may have printed nothing, so say what happened
+            msg += `\n${(result as execa.ExecaError).shortMessage}`;
+          }
 
           if (this.meta.watchMode) {
             this.warn(msg);
@@ -140,7 +148,7 @@ export default function rollupDeclarationsPlugin(
         }
 
         await fixDeclarationsInMatchingFiles(declarationsDir);
-        if (exitCode === 0) {
+        if (!failed) {
           this.info(`\`${escapedCommand}\` succeeded`);
         }
       };
@@ -148,6 +156,12 @@ export default function rollupDeclarationsPlugin(
       // We just kick off glint here early in the rollup process, without making rollup wait for this to finish, by not returning the promise
       // The output of this is not relevant to further stages of the rollup build, this is just happening in parallel to other rollup compilation
       glintPromise = runGlint();
+      // writeBundle reports a failure. Without a handler here, a run that fails
+      // before rollup gets that far is an unhandled rejection.
+      glintPromise.catch(() => {
+        // a run that threw is retried too
+        ranInWatchMode = false;
+      });
     },
 
     // Make rollup wait for glint to have finished before calling the build job done

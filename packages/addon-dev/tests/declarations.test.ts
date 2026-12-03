@@ -100,15 +100,20 @@ async function typeRunCount(project: Project): Promise<number> {
   return contents.trim().split('\n').filter(Boolean).length;
 }
 
-function nextBuild(watcher: RollupWatcher): Promise<void> {
+// A build error rejects, unless `errors` is passed to collect them instead.
+function nextBuild(watcher: RollupWatcher, errors?: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     function handler(event: RollupWatcherEvent) {
       if (event.code === 'END') {
         watcher.off('event', handler);
         resolve();
       } else if (event.code === 'ERROR') {
-        watcher.off('event', handler);
-        reject(event.error);
+        if (errors) {
+          errors.push(event.error.message);
+        } else {
+          watcher.off('event', handler);
+          reject(event.error);
+        }
       }
     }
     watcher.on('event', handler);
@@ -117,27 +122,36 @@ function nextBuild(watcher: RollupWatcher): Promise<void> {
 
 // Runs an initial watch build, then edits a source file to force exactly one
 // rebuild, and resolves once that rebuild has finished.
-async function runRollupWatchWithRebuild(dir: string, plugin: Plugin) {
+// Returns the warnings from both builds.
+async function runRollupWatchWithRebuild(
+  dir: string,
+  plugin: Plugin,
+  errors?: string[]
+) {
   const currentDir = process.cwd();
   process.chdir(dir);
 
   let watcher: RollupWatcher | undefined;
+  const warnings: string[] = [];
   try {
     watcher = watch({
       input: './src/index.ts',
       plugins: [plugin],
       output: { format: 'esm', dir: 'dist' },
+      onwarn: (warning) => warnings.push(warning.message),
     });
 
-    await nextBuild(watcher);
+    await nextBuild(watcher, errors);
 
-    const rebuilt = nextBuild(watcher);
+    const rebuilt = nextBuild(watcher, errors);
     await writeFile(join(dir, 'src/index.ts'), 'export default 456;');
     await rebuilt;
   } finally {
     await watcher?.close();
     process.chdir(currentDir);
   }
+
+  return warnings;
 }
 
 async function runRollup(dir: string, rollupOptions = {}) {
@@ -331,9 +345,66 @@ describe('declarations', { timeout: 30_000 }, function () {
 
       expect(await typeRunCount(project)).toBe(2);
     });
+
+    test('a run killed by a signal is retried on the next rebuild', async function () {
+      project = await generateCountingProject();
+      project.mergeFiles({
+        'fake-tsc.js': fakeTsc + "process.kill(process.pid, 'SIGKILL');\n",
+      });
+      await project.write();
+
+      const warnings = await runRollupWatchWithRebuild(
+        project.baseDir,
+        rollupDeclarationsPlugin('declarations', FAKE_TYPE_COMMAND)
+      );
+
+      expect(await typeRunCount(project)).toBe(2);
+      expect(warnings).toHaveLength(2);
+    });
+
+    test('a command that cannot be spawned is retried on the next rebuild', async function () {
+      project = await generateCountingProject();
+
+      const warnings = await runRollupWatchWithRebuild(
+        project.baseDir,
+        rollupDeclarationsPlugin('declarations', 'no-such-type-checker')
+      );
+
+      // the command can't record its own runs, so count one warning per attempt
+      expect(warnings).toHaveLength(2);
+      expect(warnings[1]).toContain('no-such-type-checker');
+    });
+  });
+
+  describe('watch mode without a usable command', function () {
+    test('the error is raised again on the next rebuild', async function () {
+      project = await generateCountingProject();
+      const errors: string[] = [];
+
+      await runRollupWatchWithRebuild(
+        project.baseDir,
+        rollupDeclarationsPlugin('declarations'),
+        errors
+      );
+
+      expect(errors).toHaveLength(2);
+      expect(errors[1]).toContain('without glint present');
+    });
   });
 
   describe('outside watch mode', function () {
+    test('a command that cannot be spawned fails the build', async function () {
+      project = await generateCountingProject();
+
+      await expect(
+        runRollup(project.baseDir, {
+          plugins: [
+            rollupDeclarationsPlugin('declarations', 'no-such-type-checker'),
+          ],
+        })
+      ).rejects.toThrow('Failed to generate declarations');
+    });
+
     test('it always type-checks', async function () {
       project = await generateCountingProject();
 

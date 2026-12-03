@@ -1,5 +1,292 @@
 # Embroider Changelog
 
+## Release (2026-11-30)
+
+* @embroider/addon-dev 8.6.0 (minor)
+* @embroider/vite 1.8.3 (patch)
+
+#### :rocket: Enhancement
+* `@embroider/addon-dev`
+  * [#2871](https://github.com/embroider-build/embroider/pull/2871) addon-dev: expand import.meta.glob before publishing ([@aklkv](https://github.com/aklkv))
+
+#### :bug: Bug Fix
+* `@embroider/vite`
+  * [#2865](https://github.com/embroider-build/embroider/pull/2865) vite: don't run shared plugins on JSON in optimizeDeps ([@aklkv](https://github.com/aklkv))
+
+#### Committers: 1
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
+## Release (2026-11-30)
+
+* @embroider/addon-dev 8.5.4 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/addon-dev`
+  * [#2872](https://github.com/embroider-build/embroider/pull/2872) addon-dev: require Node 20.19, like @embroider/core ([@aklkv](https://github.com/aklkv))
+
+#### Committers: 1
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
+## Release (2026-11-29)
+
+* @embroider/router 4.0.1 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/router`
+  * [#2870](https://github.com/embroider-build/embroider/pull/2870) router: recover when a lazy bundle fails to load ([@aklkv](https://github.com/aklkv))
+
+#### :memo: Documentation
+* [#2446](https://github.com/embroider-build/embroider/pull/2446) Add quick links at the top for getting started in new projects ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+
+#### Committers: 2
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+- [@NullVoxPopuli](https://github.com/NullVoxPopuli)
+
+## Release (2026-11-28)
+
+* @embroider/addon-dev 8.5.3 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/addon-dev`
+  * [#2867](https://github.com/embroider-build/embroider/pull/2867) keep-assets: match assets under dot directories ([@aklkv](https://github.com/aklkv))
+
+#### Committers: 1
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
+## Release (2026-11-27)
+
+* @embroider/compat 4.1.30 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/compat`
+  * [#2861](https://github.com/embroider-build/embroider/pull/2861) Detect babel-plugin-ember-template-compilation 3+ as the inline precompile plugin ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 1
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+## Release (2026-11-25)
+
+* @embroider/addon-dev 8.5.2 (patch)
+* @embroider/vite 1.8.2 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/vite`
+  * [#2860](https://github.com/embroider-build/embroider/pull/2860) Fix dependency scanning on Windows ([@btecu](https://github.com/btecu))
+* `@embroider/addon-dev`
+  * [#2858](https://github.com/embroider-build/embroider/pull/2858) Normalize windows paths for kept assets in addons ([@btecu](https://github.com/btecu))
+
+#### Committers: 1
+- Bj Tecu ([@btecu](https://github.com/btecu))
+
+## Release (2026-11-24)
+
+* @embroider/addon-dev 8.5.1 (patch)
+* @embroider/compat 4.1.29 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/compat`
+  * [#2857](https://github.com/embroider-build/embroider/pull/2857) compat: skip the dynamic import syntax plugin when Babel parses import() itself ([@aklkv](https://github.com/aklkv))
+
+#### :house: Internal
+* `@embroider/addon-dev`
+  * [#2855](https://github.com/embroider-build/embroider/pull/2855) Give the addon-dev declarations tests 30 seconds ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 2
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
+## Release (2026-11-17)
+
+* @embroider/vite 1.8.1 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/vite`
+  * [#2842](https://github.com/embroider-build/embroider/pull/2842) Skip content-for replacement on pages content-for.json doesn't list ([@andsmedeiros](https://github.com/andsmedeiros))
+  * [#2852](https://github.com/embroider-build/embroider/pull/2852) Fix emitFile() is not supported in serve mode console message ([@tcjr](https://github.com/tcjr))
+
+#### Committers: 2
+- André Medeiros ([@andsmedeiros](https://github.com/andsmedeiros))
+- Tom Carter ([@tcjr](https://github.com/tcjr))
+
+## Release (2026-11-12)
+
+* @embroider/router 4.0.0 (major)
+
+#### :boom: Breaking Change
+* `@embroider/router`
+  * [#2848](https://github.com/embroider-build/embroider/pull/2848) Remove @embroider/macros from @embroider/router ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 1
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+## Release (2026-11-03)
+
+* @embroider/addon-dev 8.5.0 (minor)
+
+#### :rocket: Enhancement
+* `@embroider/addon-dev`
+  * Support for nested modules ([@tomdale](https://github.com/tomdale))
+
+#### :bug: Bug Fix
+* `@embroider/addon-dev`
+  * [#2773](https://github.com/embroider-build/embroider/pull/2773) Fix JS source maps broken by keep-assets ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+
+#### Committers: 2
+- Tom Dale ([@tomdale](https://github.com/tomdale))
+- [@NullVoxPopuli](https://github.com/NullVoxPopuli)
+
+## Release (2026-10-23)
+
+* @embroider/addon-shim 1.11.0 (minor)
+
+#### :rocket: Enhancement
+* `@embroider/addon-shim`
+  * [#2845](https://github.com/embroider-build/embroider/pull/2845) addon-shim: remove all runtime dependencies ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 1
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+## Release (2026-10-20)
+
+* @embroider/compat 4.1.28 (patch)
+* @embroider/config-meta-loader 1.0.1 (patch)
+* @embroider/core 4.6.10 (patch)
+* @embroider/macros 1.21.4 (patch)
+* @embroider/shared-internals 3.2.1 (patch)
+* @embroider/template-tag-codemod 1.4.2 (patch)
+* @embroider/vite 1.8.0 (minor)
+
+#### :rocket: Enhancement
+* `@embroider/vite`
+  * [#2830](https://github.com/embroider-build/embroider/pull/2830) @embroider/vite: Fingerprint @embroider/virtual assets ([@nickschot](https://github.com/nickschot))
+
+#### :house: Internal
+* Other
+  * [#2839](https://github.com/embroider-build/embroider/pull/2839) update to latest patch of node version for local development ([@mansona](https://github.com/mansona))
+* `@embroider/macros`, `@embroider/shared-internals`
+  * [#2834](https://github.com/embroider-build/embroider/pull/2834) convert shared-internals to be a ts project build ([@mansona](https://github.com/mansona))
+* `@embroider/compat`, `@embroider/config-meta-loader`, `@embroider/macros`, `@embroider/shared-internals`, `@embroider/template-tag-codemod`, `@embroider/vite`
+  * [#2835](https://github.com/embroider-build/embroider/pull/2835) update @typescript-eslint ([@mansona](https://github.com/mansona))
+
+#### Committers: 2
+- Chris Manson ([@mansona](https://github.com/mansona))
+- Nick Schot ([@nickschot](https://github.com/nickschot))
+
+## Release (2026-10-05)
+
+* @embroider/addon-dev 8.4.2 (patch)
+* @embroider/compat 4.1.27 (patch)
+* @embroider/core 4.6.9 (patch)
+* @embroider/macros 1.21.3 (patch)
+* @embroider/vite 1.7.15 (patch)
+
+#### :bug: Bug Fix
+* [#2827](https://github.com/embroider-build/embroider/pull/2827) Build the packages before the publish ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### :memo: Documentation
+* `@embroider/addon-dev`, `@embroider/compat`, `@embroider/core`, `@embroider/macros`, `@embroider/vite`
+  * [#2828](https://github.com/embroider-build/embroider/pull/2828) Update the READMEs of the five packages that need a new release ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 1
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+## Release (2026-10-05)
+
+* @embroider/addon-dev 8.4.1 (patch)
+* @embroider/compat 4.1.26 (patch)
+* @embroider/core 4.6.8 (patch)
+* @embroider/macros 1.21.2 (patch)
+* @embroider/vite 1.7.14 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/vite`
+  * [#2826](https://github.com/embroider-build/embroider/pull/2826) vite: keep TypeScript on babel under Vitest ([@aklkv](https://github.com/aklkv))
+  * [#2814](https://github.com/embroider-build/embroider/pull/2814) Don't reload virtual modules on file content changes ([@12finger](https://github.com/12finger))
+  * [#2797](https://github.com/embroider-build/embroider/pull/2797) Move `@babel/core` to peerDependency (allowing wider range) in `@embroider/vite` ([@wagenet](https://github.com/wagenet))
+
+#### :memo: Documentation
+* `@embroider/macros`
+  * [#2824](https://github.com/embroider-build/embroider/pull/2824) Document the appEmberSatisfies macro ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+* `@embroider/addon-dev`
+  * [#1262](https://github.com/embroider-build/embroider/pull/1262) Remove sample files from addon-dev ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+
+#### :house: Internal
+* Other
+  * [#2823](https://github.com/embroider-build/embroider/pull/2823) Delete tests/app-template-minimal/.env.production ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+  * [#2339](https://github.com/embroider-build/embroider/pull/2339) more minimal app changes ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+  * [#2817](https://github.com/embroider-build/embroider/pull/2817) Simulate an npm publish in ci by only building once ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+* `@embroider/core`
+  * [#2819](https://github.com/embroider-build/embroider/pull/2819) Derive the types of ParseOptions, rather than import them, due to instability in the types in babel 7 -> 8 ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+
+#### Committers: 5
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+- Peter Wagenet ([@wagenet](https://github.com/wagenet))
+- [@12finger](https://github.com/12finger)
+- [@NullVoxPopuli](https://github.com/NullVoxPopuli)
+
+## Release (2026-09-10)
+
+* @embroider/compat 4.1.25 (patch)
+* @embroider/core 4.6.7 (patch)
+* @embroider/macros 1.21.1 (patch)
+* @embroider/vite 1.7.13 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/macros`
+  * [#2810](https://github.com/embroider-build/embroider/pull/2810) Revert "Macros: v2 addon" ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+
+#### Committers: 1
+- [@NullVoxPopuli](https://github.com/NullVoxPopuli)
+
+## Release (2026-09-10)
+
+* @embroider/addon-dev 8.4.0 (minor)
+* @embroider/compat 4.1.24 (patch)
+* @embroider/core 4.6.6 (patch)
+* @embroider/macros 1.21.0 (minor)
+* @embroider/vite 1.7.12 (patch)
+
+#### :rocket: Enhancement
+* `@embroider/macros`
+  * [#2779](https://github.com/embroider-build/embroider/pull/2779) Macros: v2 addon ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+* `@embroider/addon-dev`
+  * [#2804](https://github.com/embroider-build/embroider/pull/2804) TS7 Support ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+
+#### :bug: Bug Fix
+* `@embroider/macros`
+  * [#2807](https://github.com/embroider-build/embroider/pull/2807) Fix eager importSync pattern support ([@ef4](https://github.com/ef4))
+
+#### Committers: 2
+- Edward Faulkner ([@ef4](https://github.com/ef4))
+- [@NullVoxPopuli](https://github.com/NullVoxPopuli)
+
+## Release (2026-09-04)
+
+* @embroider/compat 4.1.23 (patch)
+* @embroider/core 4.6.5 (patch)
+* @embroider/macros 1.20.7 (patch)
+* @embroider/shared-internals 3.2.0 (minor)
+* @embroider/vite 1.7.11 (patch)
+
+#### :rocket: Enhancement
+* `@embroider/shared-internals`
+  * [#2801](https://github.com/embroider-build/embroider/pull/2801) Add @ember/reactive to ember-standard-modules ([@NullVoxPopuli](https://github.com/NullVoxPopuli))
+
+#### Committers: 1
+- [@NullVoxPopuli](https://github.com/NullVoxPopuli)
+
+## Release (2026-09-03)
+
+* @embroider/core 4.6.4 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/core`
+  * [#2770](https://github.com/embroider-build/embroider/pull/2770) Fix: split child route "parent.map" fails to load in vite dev ([@johanrd](https://github.com/johanrd))
+
+#### Committers: 1
+- Johan Røed ([@johanrd](https://github.com/johanrd))
+
 ## Release (2026-08-20)
 
 * @embroider/vite 1.7.10 (patch)

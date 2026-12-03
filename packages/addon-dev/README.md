@@ -15,12 +15,11 @@ For a guide on porting a V1 addon to V2, see https://github.com/embroider-build/
    - @babel/core
    - @rollup/plugin-babel
 
-2. Copy the `./sample-rollup.config.js` in this repo to your own `rollup.config.js`.
-3. Copy the `./sample-babel.config.json` in this repo to your own `babel.config.json`.
+2. Copy the rollup and babel configs from the [v2 addon blueprint](https://github.com/embroider-build/addon-blueprint)
 
 ### addon.publicAssets(path <required>, options)
 
-A rollup plugin to expose a folder of assets. `path` is a required to define which folder to expose. `options.include` is a glob pattern passed to `walkSync.include` to pick files. `options.exlude` is a glob pattern passed to `walkSync.ignore` to exclude files. `options.namespace` is the namespace to expose files, defaults to the package name + the path that you provided e.g. if you call `addon.publicAssets('public')` in a v2 addon named `super-addon` then your namespace will default to `super-addon/public`.
+A rollup plugin to expose a folder of assets. `path` is required to define which folder to expose. `options.include` is a glob pattern passed to `walkSync.include` to pick files. `options.exclude` is a glob pattern passed to `walkSync.ignore` to exclude files. `options.namespace` is the namespace to expose files, defaults to the package name + the path that you provided e.g. if you call `addon.publicAssets('public')` in a v2 addon named `super-addon` then your namespace will default to `super-addon/public`.
 
 ### addon.keepAssets(patterns: string[], exports?: 'default' | '*')
 
@@ -40,7 +39,22 @@ The `exports` option defaults to `undefined` which means the assets are used for
 addon.keepAssets(["**/*.png"], "default")
 ```
 
-lets you say `import imageURL from './my-image.png'`. Not that this pattern is **not** automatically supported in V2 addons and you would need to tell apps that consume your addon to handle it in a custom way.
+lets you say `import imageURL from './my-image.png'`. Note that this pattern is **not** automatically supported in V2 addons and you would need to tell apps that consume your addon to handle it in a custom way.
+
+### addon.importMetaGlob()
+
+A rollup plugin that expands `import.meta.glob` at build time. [RFC 939](https://rfcs.emberjs.com/id/0939-import-glob) lets addons use it in their own code, but not in what they publish, so this replaces each call with an object of the modules it matches, keyed the way Vite keys them:
+
+```js
+// src/registry.js
+export const templates = import.meta.glob('./templates/**/*.gjs', { eager: true });
+// becomes
+// { "./templates/application.gjs": <module>, "./templates/post/edit.gjs": <module> }
+```
+
+Patterns are relative to the file (`./` or `../`) and can't reach outside your `srcDir`. A pattern can be a string or an array, where `!` excludes matches. The only option is `eager`; without it, each value is a function that imports the module. As in Vite, dotfiles, `node_modules` and the importing file itself are never matched. The plugin runs after your other transforms wherever it's listed, so add it anywhere in `plugins`.
+
+Patterns match the files on disk. A template-only component written as a standalone `.hbs` file matches as `./components/foo.hbs`, not `./components/foo.js`.
 
 ## addon-dev command
 

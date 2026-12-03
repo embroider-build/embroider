@@ -1,4 +1,4 @@
-import { type Plugin, type ViteDevServer, normalizePath } from 'vite';
+import { type Plugin, type ResolvedConfig, type ViteDevServer, normalizePath } from 'vite';
 import core, { ModuleRequest, type Package, type Resolver } from '@embroider/core';
 const { virtualContent, ResolverLoader, explicitRelative, cleanUrl, tmpdir } = core;
 import { type ResponseMeta, RollupRequestAdapter } from './request.js';
@@ -12,6 +12,7 @@ import fs from 'fs-extra';
 import { createHash } from 'crypto';
 import { BackChannel } from './backchannel.js';
 import { existsSync, mkdtempSync } from 'node:fs';
+import { emitVirtualAsset, rewriteVirtualAssetUrls } from './virtual-assets.js';
 
 const { ensureSymlinkSync, writeFileSync, renameSync } = fs;
 
@@ -95,15 +96,15 @@ export function resolver(params?: { rolldown?: boolean }): Plugin {
   }
 
   async function emitVirtualFile(context: PluginContext, fileName: string): Promise<void> {
-    context.emitFile({
-      type: 'asset',
-      fileName,
+    emitVirtualAsset(context, {
+      url: '/' + fileName,
+      name: `embroider-virtual-${fileName.slice(fileName.lastIndexOf('/') + 1)}`,
       source: virtualContent((await ensureVirtualResolve(context, fileName)).virtual, resolverLoader.resolver).src,
     });
   }
 
   let mode = '';
-  let command = '';
+  let command: ResolvedConfig['command'] | undefined;
 
   return {
     name: 'embroider-resolver',
@@ -117,7 +118,28 @@ export function resolver(params?: { rolldown?: boolean }): Plugin {
 
     configureServer(s) {
       server = s;
-      server.watcher.on('all', (_eventName, path) => {
+      server.watcher.on('all', (eventName, path) => {
+        // The virtual modules that register `watches` (the app/engine
+        // entrypoint and template-only-component shims) derive their contents
+        // purely from *which* files exist under the watched paths, never from
+        // those files' contents. So a plain 'change' event can never invalidate
+        // them -- only 'add' and 'unlink' can.
+        //
+        // We still fall through to the reload below for a changed file that
+        // Vite's own module graph doesn't know about, because for those the
+        // entrypoint reload is the only thing that gets the change to the
+        // browser (for example the classic `app/styles/app.css`, which reaches
+        // the browser as a broccoli-built <link> rather than as a module). But
+        // when Vite is already tracking the file, reloading the entrypoint on
+        // top of Vite's own update is redundant, and worse than redundant for
+        // stylesheets: the full page reload pre-empts CSS hot replacement on
+        // every single edit.
+        //
+        // The module graph is keyed by forward-slash paths, but the watcher
+        // reports native ones, so on Windows the lookup needs normalizing.
+        if (eventName === 'change' && server.moduleGraph.getModulesByFile(normalizePath(path))?.size) {
+          return;
+        }
         for (let [id, watches] of virtualDeps) {
           for (let watch of watches) {
             if (path.startsWith(watch)) {
@@ -170,14 +192,28 @@ export function resolver(params?: { rolldown?: boolean }): Plugin {
       }
     },
     async buildEnd() {
-      if (command !== 'dev') {
-        emitVirtualFile(this, '@embroider/virtual/vendor.js');
-        emitVirtualFile(this, '@embroider/virtual/vendor.css');
+      if (command === 'build') {
+        await emitVirtualFile(this, '@embroider/virtual/vendor.js');
+        await emitVirtualFile(this, '@embroider/virtual/vendor.css');
 
         if (mode !== 'production') {
-          emitVirtualFile(this, '@embroider/virtual/test-support.js');
-          emitVirtualFile(this, '@embroider/virtual/test-support.css');
+          await emitVirtualFile(this, '@embroider/virtual/test-support.js');
+          await emitVirtualFile(this, '@embroider/virtual/test-support.css');
         }
+      }
+    },
+
+    // There are other plugins that implement transformIndexHtml and you might
+    // think that it would be relevant to put the implementation in those, but
+    // we always need to make sure that if anybody has used the
+    // emitVirtualAsset function, it always gets applied in index.html. The
+    // resolver will always be used in an Ember app so this is a good place to
+    // put it as a backstop.
+    transformIndexHtml(html) {
+      // Only needed in `vite build`. In `vite dev` the virtual assets are served
+      // as-is and Vite's own HTML transform already applies `base` to their URLs.
+      if (command === 'build') {
+        return rewriteVirtualAssetUrls(html);
       }
     },
   };

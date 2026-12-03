@@ -3,6 +3,7 @@ import { default as gjs } from './rollup-gjs-plugin';
 import { default as publicEntrypoints } from './rollup-public-entrypoints';
 import { default as appReexports } from './rollup-app-reexports';
 import { default as keepAssets } from './rollup-keep-assets';
+import { default as importMetaGlob } from './rollup-import-meta-glob';
 import {
   default as declarations,
   type DeclarationsOptions,
@@ -84,6 +85,13 @@ export class Addon {
       include: patterns,
       exports: exports,
     });
+  }
+
+  // V2 Addons may use `import.meta.glob` in their own code, but not in what
+  // they publish (RFC 939). This replaces each call with an object of the
+  // modules it matches, keyed the way Vite keys them.
+  importMetaGlob() {
+    return importMetaGlob({ srcDir: this.#srcDir });
   }
 
   // This is the default `output` configuration you should pass to rollup. We're

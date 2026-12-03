@@ -2,9 +2,11 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [],
+  resolve: {
+    // Prefer source even when compiled files exists (vi.mock can't intercept)
+    extensions: ['.ts', '.js'],
+  },
   test: {
     include: ['**/*.test.ts'],
-    // every test here spawns a real type-checker; the 5s default is not enough
-    testTimeout: 60_000,
   },
 });

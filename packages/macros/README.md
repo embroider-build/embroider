@@ -1,6 +1,6 @@
 # @embroider/macros
 
-A standardized solution for modifying your package's Javascript and Glimmer templates at app-compilation-time.
+A standardized solution for modifying your package's JavaScript and Glimmer templates at app-compilation-time.
 
 ## Motivation
 
@@ -159,6 +159,35 @@ let foo = importSync('foo');
 let foo = require('foo');
 ```
 
+#### dynamic paths
+
+`importSync` also accepts a template literal with interpolations, as long as the
+directory part of the path is a relative path that's known at build time:
+
+```js
+import { importSync } from '@embroider/macros';
+
+let mod = importSync(`./results/${type}-result`);
+```
+
+The macro reads that directory at build time and expands the call into a lookup
+over its contents, so the above compiles to something like:
+
+```js
+let mod = {
+  'fact-result': esc(_factResult),
+  'task-result': esc(_taskResult),
+}[`${type}-result`];
+```
+
+Only the entries that the pattern could actually select are included. A file
+extension on the pattern is optional and ignored — `./results/${type}-result.js`
+behaves identically to `./results/${type}-result`.
+
+The interpolations must stay within a single path segment. A pattern like
+`./results/${dir}/${type}` is a build error, because the directory to read isn't
+known until runtime.
+
 #### hint
 
 When using `importSync` on non ember-addon packages both the package being imported from *and* `ember-auto-import` *must* be in the `dependencies` of your addons `package.json`.
@@ -191,6 +220,30 @@ if (macroCondition(dependencySatisfies('ember-qunit', '*'))) {
 
 ```hbs
 {{macroDependencySatisfies 'qunit' '^2.8.0'}}
+```
+
+### appEmberSatisfies
+
+Added in `@embroider/macros` 1.19.0.
+
+Tests whether the app's version of `ember-source` satisfies the given semver range. The argument must be a string in the syntax of [semver's satisfies](https://github.com/npm/node-semver#usage) method.
+
+The macro always reads `ember-source` from the app, not from the package that contains the call. An addon can use it without a peer dependency on `ember-source`.
+
+If the app does not depend on `ember-source`, the result is `false`. Prerelease versions also match, so `6.1.0-beta.1` satisfies `>= 6.0.0`.
+
+```js
+import { macroCondition, appEmberSatisfies } from '@embroider/macros';
+
+if (macroCondition(appEmberSatisfies('>= 6.0.0'))) {
+  // code for ember-source 6 and later
+} else {
+  // code for older versions of ember-source
+}
+```
+
+```hbs
+{{macroAppEmberSatisfies '>= 6.0.0'}}
 ```
 
 ### getOwnConfig, getConfig, and getGlobalConfig

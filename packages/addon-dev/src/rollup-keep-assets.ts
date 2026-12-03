@@ -1,7 +1,9 @@
 import type { Plugin } from 'rollup';
+import { normalizePath } from '@rollup/pluginutils';
 import minimatch from 'minimatch';
 import { dirname, relative } from 'path';
 import { readFileSync } from 'fs';
+import MagicString from 'magic-string';
 
 // randomly chosen, we're just looking to have high-entropy identifiers that
 // won't collide with anyting else in the source
@@ -17,6 +19,10 @@ export default function keepAssets({
   exports?: undefined | 'default' | '*';
 }): Plugin {
   const marker = `__keep_assets_marker_${counter++}__`;
+  // ids are absolute, so without `dot` an addon anywhere under a dot directory
+  // (say ~/.cache) never matches `**`.
+  const isKept = (id: string) =>
+    include.some((pattern) => minimatch(id, pattern, { dot: true }));
 
   return {
     name: 'keep-assets',
@@ -29,7 +35,7 @@ export default function keepAssets({
     // load hooks, in which case this will not run but our transform hook will
     // still over from there.
     load(id: string) {
-      if (include.some((pattern) => minimatch(id, pattern))) {
+      if (isKept(id)) {
         return {
           code: readFileSync(id).toString('binary'),
           meta: {
@@ -49,36 +55,50 @@ export default function keepAssets({
         // string and we can emit the true bytes.
         output = Buffer.from(code, 'binary');
       }
-      if (include.some((pattern) => minimatch(id, pattern))) {
+      if (isKept(id)) {
         let ref = this.emitFile({
           type: 'asset',
-          fileName: relative(from, id),
+          fileName: normalizePath(relative(from, id)),
           source: output,
         });
+        let replacement: string;
         if (exports === '*') {
-          return `export * from ${marker}("${ref}")`;
+          replacement = `export * from ${marker}("${ref}")`;
         } else if (exports === 'default') {
-          return `export default ${marker}("${ref}")`;
+          replacement = `export default ${marker}("${ref}")`;
         } else {
           // side-effect only
-          return `${marker}("${ref}")`;
+          replacement = `${marker}("${ref}")`;
         }
+        // the asset's content leaves the JS module graph here. An empty map is
+        // rollup's convention for "deliberately no mapping", which keeps the
+        // chunk's source map intact instead of breaking it.
+        return { code: replacement, map: { mappings: '' as const } };
       }
     },
     renderChunk(code, chunk) {
       if (code.includes(marker)) {
         const { getName, imports } = nameTracker(code, exports);
+        const magic = new MagicString(code);
 
-        code = code.replace(
+        magic.replaceAll(
           new RegExp(`${marker}\\("([^"]+)"\\)`, 'g'),
-          (_x, ref) => {
+          (_x: string, ref: string) => {
             let assetFileName = this.getFileName(ref);
             let relativeName =
-              './' + relative(dirname(chunk.fileName), assetFileName);
+              './' +
+              normalizePath(relative(dirname(chunk.fileName), assetFileName));
             return getName(relativeName) ?? '';
           }
         );
-        return imports() + code;
+        magic.prepend(imports());
+
+        // returning a map keeps the chunk's source map accurate across the
+        // injected imports and marker replacements
+        return {
+          code: magic.toString(),
+          map: magic.generateMap({ hires: 'boundary' }),
+        };
       }
     },
   };

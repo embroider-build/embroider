@@ -316,23 +316,6 @@ describe('declarations', { timeout: 30_000 }, function () {
       expect(await typeRunCount(project)).toBe(2);
     });
 
-    test("watch: 'never' skips type-checking entirely", async function () {
-      project = await generateCountingProject();
-
-      await runRollupWatchWithRebuild(
-        project.baseDir,
-        rollupDeclarationsPlugin('declarations', {
-          command: FAKE_TYPE_COMMAND,
-          watch: 'never',
-        })
-      );
-
-      expect(await typeRunCount(project)).toBe(0);
-      expect(await pathExists(join(project.baseDir, 'declarations'))).toBe(
-        false
-      );
-    });
-
     test('a failed run is retried on the next rebuild', async function () {
       project = await generateCountingProject();
       project.mergeFiles({ 'fake-tsc.js': fakeTsc + 'process.exit(1);\n' });

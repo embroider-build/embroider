@@ -30,10 +30,8 @@ export type DeclarationsOptions = {
    *   broke the first attempt still gets you declarations.
    * - 'always': type-check and re-emit on every rebuild. Always correct but
    *   slow; on a few hundred source files this adds seconds to every rebuild.
-   * - 'never': don't emit declarations in watch mode at all. For addons that
-   *   run their own `tsc --watch` alongside rollup.
    */
-  watch?: 'once' | 'always' | 'never';
+  watch?: 'once' | 'always';
 };
 
 export default function rollupDeclarationsPlugin(
@@ -56,14 +54,7 @@ export default function rollupDeclarationsPlugin(
   let ranInWatchMode = false;
 
   function shouldRunInWatchMode() {
-    switch (watchBehavior) {
-      case 'always':
-        return true;
-      case 'never':
-        return false;
-      case 'once':
-        return !ranInWatchMode;
-    }
+    return watchBehavior === 'always' || !ranInWatchMode;
   }
 
   async function determineCommand() {

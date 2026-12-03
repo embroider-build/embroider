@@ -6,6 +6,7 @@ import EmberRouter from '@ember/routing/router';
 import { buildWaiter } from '@ember/test-waiters';
 import { isDestroying, isDestroyed } from '@ember/destroyable';
 import { getOwner } from '@ember/owner';
+import { _backburner, schedule, scheduleOnce } from '@ember/runloop';
 import type Resolver from 'ember-resolver';
 
 interface GetRoute {
@@ -13,10 +14,18 @@ interface GetRoute {
   isEmbroiderRouterHandler?: true;
 }
 
+interface Transition {
+  // Ember 7.5's route managers keep the route in bucket.route.
+  routeInfos: { name: string; route?: unknown; bucket?: { route?: unknown } }[];
+  resolveIndex: number;
+  trigger(ignoreFailure: boolean, name: string, ...args: unknown[]): void;
+}
+
 interface Internals {
   _engineInfoByRoute: Record<string, { name: string }>;
   _routerMicrolib: {
     getRoute: GetRoute;
+    activeTransition?: Transition;
   };
 }
 
@@ -37,6 +46,13 @@ function embroiderBundles(): {
 class EmbroiderRouter extends EmberRouter {
   private seenByRoute = new Set<string>();
   private registeredBundles = new Map<EmbroiderBundle, { promise: Promise<void>; loaded: boolean }>();
+  // Where each transition has had a loading event, Ember's own included, as
+  // the length of the route infos the event went to.
+  private loadingEventsAt = new WeakMap<object, Set<number>>();
+  private pendingBundles = 0;
+  private listeningToRunLoops = false;
+  private checkInThisRunLoop = () =>
+    scheduleOnce('routerTransitions', this as this & Internals, this.scheduleLoadingEvent);
 
   private lazyRoute(this: this & Internals, routeName: string): EmbroiderBundle | undefined {
     let bundles = embroiderBundles();
@@ -104,6 +120,15 @@ class EmbroiderRouter extends EmberRouter {
     let microLib = this._routerMicrolib;
     if (!microLib.getRoute.isEmbroiderRouterHandler) {
       microLib.getRoute = this._handlerResolver(microLib.getRoute.bind(microLib));
+      let triggerEvent = microLib.triggerEvent;
+      microLib.triggerEvent = (routeInfos, ignoreFailure, name, args) => {
+        let [transition] = args;
+        if (name === 'loading' && typeof transition === 'object' && transition) {
+          let at = this.loadingEventsAt.get(transition) ?? new Set();
+          this.loadingEventsAt.set(transition, at.add(routeInfos.length));
+        }
+        return triggerEvent.call(microLib, routeInfos, ignoreFailure, name, args);
+      };
     }
     return isSetup;
   }
@@ -124,6 +149,8 @@ class EmbroiderRouter extends EmberRouter {
        * SAFETY: `registerBundle` can *only* be called if an owner exists (normally it's potentially undefined)
        */
       const owner = getOwner(this)!;
+      this.pendingBundles++;
+      this.listenToRunLoops(true);
       resolve!(
         (async () => {
           let token = waiter.beginAsync();
@@ -136,6 +163,9 @@ class EmbroiderRouter extends EmberRouter {
             this.registeredBundles.delete(bundle);
             throw error;
           } finally {
+            if (--this.pendingBundles === 0) {
+              this.listenToRunLoops(false);
+            }
             waiter.endAsync(token);
           }
           /**
@@ -155,6 +185,48 @@ class EmbroiderRouter extends EmberRouter {
     }
   }
 
+  // While a bundle downloads, checks in every run loop whether a transition has
+  // started waiting on it, the way Ember checks each route as it starts to
+  // resolve. A transition can get there in a later run loop than the one that
+  // started the download, after a slow parent route.
+  private listenToRunLoops(listen: boolean) {
+    if (listen === this.listeningToRunLoops) return;
+    this.listeningToRunLoops = listen;
+    if (listen) {
+      _backburner.on('begin', this.checkInThisRunLoop);
+    } else {
+      _backburner.off('begin', this.checkInThisRunLoop);
+    }
+  }
+
+  willDestroy() {
+    this.listenToRunLoops(false);
+    super.willDestroy();
+  }
+
+  // A lazy route doesn't exist until its bundle arrives, so Ember can't schedule
+  // a loading event for it the way it does for a route with a slow model hook.
+  // This schedules one in the same queue, behind any Ember has already queued,
+  // so that a transition Ember already gave one at this point doesn't get a
+  // second.
+  private scheduleLoadingEvent(this: this & Internals) {
+    schedule('routerTransitions', this, this.enterLoadingStateIfWaiting);
+  }
+
+  // Triggering the event from the closest route that has loaded enters the
+  // nearest loading route or substate above the one being waited on.
+  private enterLoadingStateIfWaiting(this: this & Internals) {
+    if (isDestroying(this) || isDestroyed(this)) return;
+    let transition = this._routerMicrolib.activeTransition;
+    if (!transition || this.loadingEventsAt.get(transition)?.has(transition.resolveIndex + 1)) return;
+    let waitingOn = transition.routeInfos[transition.resolveIndex];
+    let bundle = waitingOn && (this.lazyRoute(waitingOn.name) ?? this.lazyEngine(waitingOn.name));
+    if (!bundle || this.registeredBundles.get(bundle)?.loaded) return;
+    let loaded = transition.routeInfos[transition.resolveIndex - 1];
+    let originRoute = loaded?.route ?? loaded?.bucket?.route;
+    transition.trigger(true, 'loading', transition, originRoute);
+  }
+
   private _handlerResolver(this: this & Internals, original: (name: string) => unknown) {
     let handler = ((name: string) => {
       const bundle = this.lazyRoute(name) ?? this.lazyEngine(name);
@@ -163,6 +235,7 @@ class EmbroiderRouter extends EmberRouter {
         if (this.registeredBundles.get(bundle)?.loaded) {
           return original(name);
         } else {
+          this.checkInThisRunLoop();
           return this.registerBundle(bundle).then(() => original(name));
         }
       } else {

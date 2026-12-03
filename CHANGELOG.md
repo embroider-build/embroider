@@ -1,5 +1,16 @@
 # Embroider Changelog
 
+## Release (2026-12-03)
+
+* @embroider/core 4.6.11 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/core`
+  * [#2877](https://github.com/embroider-build/embroider/pull/2877) Treat a missing _fastboot_ directory as empty ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 1
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
 ## Release (2026-11-30)
 
 * @embroider/addon-dev 8.6.0 (minor)

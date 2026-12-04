@@ -8,54 +8,19 @@ import { packageUp } from 'package-up';
 let glint1 = 'glint --declaration';
 let glint2 = 'ember-tsc --declaration';
 
-export type DeclarationsOptions = {
+export default function rollupDeclarationsPlugin(
+  declarationsDir: string,
   /**
    * The command to use to generate types.
    * Defaults to:
    * - glint --declaration     # for glint v1
    * - ember-tsc --declaration # for glint v2
    */
-  command?: string;
-
-  /**
-   * How often to run the command while rollup is in watch mode. Outside of
-   * watch mode it always runs.
-   *
-   * - 'once' (default): run on the first build, then leave the emitted
-   *   declarations in place for the rest of the watch session. A consuming
-   *   app's editor and type-checker need the files to exist on disk; they
-   *   don't need them regenerated on every keystroke, and the addon author
-   *   already sees type errors in their editor.
-   *   A failed run is retried on the next rebuild, so fixing the error that
-   *   broke the first attempt still gets you declarations.
-   * - 'always': type-check and re-emit on every rebuild. Always correct but
-   *   slow; on a few hundred source files this adds seconds to every rebuild.
-   */
-  watch?: 'once' | 'always';
-};
-
-export default function rollupDeclarationsPlugin(
-  declarationsDir: string,
-  commandOrOptions?: string | DeclarationsOptions
+  command?: string
 ): Plugin {
-  let options: DeclarationsOptions =
-    typeof commandOrOptions === 'string'
-      ? { command: commandOrOptions }
-      : commandOrOptions ?? {};
+  let glintPromise: Promise<void>;
 
-  let watchBehavior = options.watch ?? 'once';
-
-  let glintPromise: Promise<void> | undefined;
-
-  let commandToRun = options.command;
-
-  // set once a watch-mode run has been kicked off, and cleared again if that
-  // run fails so the next rebuild retries it
-  let ranInWatchMode = false;
-
-  function shouldRunInWatchMode() {
-    return watchBehavior === 'always' || !ranInWatchMode;
-  }
+  let commandToRun = command;
 
   async function determineCommand() {
     if (commandToRun) return;
@@ -93,16 +58,6 @@ export default function rollupDeclarationsPlugin(
   return {
     name: 'declarations',
     buildStart() {
-      if (this.meta.watchMode && !shouldRunInWatchMode()) {
-        glintPromise = undefined;
-        return;
-      }
-
-      // Claim the 'once' slot up front so that rebuilds queued while this run
-      // is still in flight don't spawn a second type-check. Released again
-      // below if the run fails.
-      ranInWatchMode = true;
-
       const runGlint = async () => {
         await determineCommand();
 
@@ -123,7 +78,6 @@ export default function rollupDeclarationsPlugin(
         // `failed` also covers a command that was killed by a signal or could
         // not be spawned, neither of which has an exit code
         if (failed) {
-          ranInWatchMode = false;
           let msg = `Failed to generate declarations via \`${escapedCommand}\``;
 
           if (exitCode === undefined) {
@@ -149,10 +103,7 @@ export default function rollupDeclarationsPlugin(
       glintPromise = runGlint();
       // writeBundle reports a failure. Without a handler here, a run that fails
       // before rollup gets that far is an unhandled rejection.
-      glintPromise.catch(() => {
-        // a run that threw is retried too
-        ranInWatchMode = false;
-      });
+      glintPromise.catch(() => {});
     },
 
     // Make rollup wait for glint to have finished before calling the build job done

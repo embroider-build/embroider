@@ -2,14 +2,8 @@ import { describe, test, afterEach, expect } from 'vitest';
 
 import rollupDeclarationsPlugin from '../src/rollup-declarations';
 import { Project } from 'scenario-tester';
-import {
-  rollup,
-  watch,
-  type Plugin,
-  type RollupWatcher,
-  type RollupWatcherEvent,
-} from 'rollup';
-import { readFile, writeFile, pathExists } from 'fs-extra';
+import { rollup, watch, type Plugin, type RollupWatcher } from 'rollup';
+import { readFile } from 'fs-extra';
 import { join } from 'path';
 
 const projectBoilerplate = {
@@ -69,21 +63,14 @@ async function generateGlintV2Project(src: {}): Promise<Project> {
   return project;
 }
 
-// A stand-in for glint/tsc: records each invocation and emits a declaration
-// file, so tests can count how many times the plugin actually spawned it.
-const FAKE_TYPE_COMMAND = 'node fake-tsc.js';
-const fakeTsc = `
-const fs = require('fs');
-fs.appendFileSync('type-runs.txt', 'run\\n');
-fs.mkdirSync('declarations', { recursive: true });
-fs.writeFileSync('declarations/index.d.ts', 'export default 123;\\n');
-`;
+// A stand-in type-check that is killed before it can exit
+const KILLED_COMMAND = 'node killed.js';
 
-async function generateCountingProject(): Promise<Project> {
+async function generateKilledProject(): Promise<Project> {
   const project = new Project('my-addon', {
     files: {
       ...projectBoilerplate,
-      'fake-tsc.js': fakeTsc,
+      'killed.js': "process.kill(process.pid, 'SIGKILL');",
       src: { 'index.ts': 'export default 123;' },
     },
   });
@@ -93,41 +80,8 @@ async function generateCountingProject(): Promise<Project> {
   return project;
 }
 
-async function typeRunCount(project: Project): Promise<number> {
-  const file = join(project.baseDir, 'type-runs.txt');
-  if (!(await pathExists(file))) return 0;
-  const contents = await readFile(file, { encoding: 'utf8' });
-  return contents.trim().split('\n').filter(Boolean).length;
-}
-
-// A build error rejects, unless `errors` is passed to collect them instead.
-function nextBuild(watcher: RollupWatcher, errors?: string[]): Promise<void> {
-  return new Promise((resolve, reject) => {
-    function handler(event: RollupWatcherEvent) {
-      if (event.code === 'END') {
-        watcher.off('event', handler);
-        resolve();
-      } else if (event.code === 'ERROR') {
-        if (errors) {
-          errors.push(event.error.message);
-        } else {
-          watcher.off('event', handler);
-          reject(event.error);
-        }
-      }
-    }
-    watcher.on('event', handler);
-  });
-}
-
-// Runs an initial watch build, then edits a source file to force exactly one
-// rebuild, and resolves once that rebuild has finished.
-// Returns the warnings from both builds.
-async function runRollupWatchWithRebuild(
-  dir: string,
-  plugin: Plugin,
-  errors?: string[]
-) {
+// Runs one build in watch mode and returns its warnings
+async function runRollupWatch(dir: string, plugin: Plugin) {
   const currentDir = process.cwd();
   process.chdir(dir);
 
@@ -141,11 +95,12 @@ async function runRollupWatchWithRebuild(
       onwarn: (warning) => warnings.push(warning.message),
     });
 
-    await nextBuild(watcher, errors);
-
-    const rebuilt = nextBuild(watcher, errors);
-    await writeFile(join(dir, 'src/index.ts'), 'export default 456;');
-    await rebuilt;
+    await new Promise<void>((resolve, reject) => {
+      watcher!.on('event', (event) => {
+        if (event.code === 'END') resolve();
+        if (event.code === 'ERROR') reject(event.error);
+      });
+    });
   } finally {
     await watcher?.close();
     process.chdir(currentDir);
@@ -283,133 +238,57 @@ describe('declarations', { timeout: 30_000 }, function () {
     });
   });
 
-  describe('watch mode', function () {
-    test('by default it type-checks once per watch session, not per rebuild', async function () {
-      project = await generateCountingProject();
-
-      await runRollupWatchWithRebuild(
-        project.baseDir,
-        rollupDeclarationsPlugin('declarations', FAKE_TYPE_COMMAND)
-      );
-
-      expect(await typeRunCount(project)).toBe(1);
-
-      // declarations are still on disk for a consuming app
-      expect(
-        await readFile(join(project.baseDir, 'declarations/index.d.ts'), {
-          encoding: 'utf8',
-        })
-      ).toContain('export default');
-    });
-
-    test("watch: 'always' type-checks on every rebuild", async function () {
-      project = await generateCountingProject();
-
-      await runRollupWatchWithRebuild(
-        project.baseDir,
-        rollupDeclarationsPlugin('declarations', {
-          command: FAKE_TYPE_COMMAND,
-          watch: 'always',
-        })
-      );
-
-      expect(await typeRunCount(project)).toBe(2);
-    });
-
-    test('a failed run is retried on the next rebuild', async function () {
-      project = await generateCountingProject();
-      project.mergeFiles({ 'fake-tsc.js': fakeTsc + 'process.exit(1);\n' });
-      await project.write();
-
-      await runRollupWatchWithRebuild(
-        project.baseDir,
-        rollupDeclarationsPlugin('declarations', FAKE_TYPE_COMMAND)
-      );
-
-      expect(await typeRunCount(project)).toBe(2);
-    });
-
-    test('a run killed by a signal is retried on the next rebuild', async function () {
-      project = await generateCountingProject();
-      project.mergeFiles({
-        'fake-tsc.js': fakeTsc + "process.kill(process.pid, 'SIGKILL');\n",
-      });
-      await project.write();
-
-      const warnings = await runRollupWatchWithRebuild(
-        project.baseDir,
-        rollupDeclarationsPlugin('declarations', FAKE_TYPE_COMMAND)
-      );
-
-      expect(await typeRunCount(project)).toBe(2);
-      expect(warnings).toHaveLength(2);
-    });
-
-    test('a command that cannot be spawned is retried on the next rebuild', async function () {
-      project = await generateCountingProject();
-
-      const warnings = await runRollupWatchWithRebuild(
-        project.baseDir,
-        rollupDeclarationsPlugin('declarations', 'no-such-type-checker')
-      );
-
-      // the command can't record its own runs, so count one warning per attempt
-      expect(warnings).toHaveLength(2);
-      expect(warnings[1]).toContain('no-such-type-checker');
-    });
-  });
-
-  describe('watch mode without a usable command', function () {
-    test('the error is raised again on the next rebuild', async function () {
-      project = await generateCountingProject();
-      const errors: string[] = [];
-
-      await runRollupWatchWithRebuild(
-        project.baseDir,
-        rollupDeclarationsPlugin('declarations'),
-        errors
-      );
-
-      expect(errors).toHaveLength(2);
-      expect(errors[1]).toContain('without glint present');
-    });
-  });
-
-  describe('outside watch mode', function () {
-    test('a command that cannot be spawned fails the build', async function () {
-      project = await generateCountingProject();
-
-      await expect(
-        runRollup(project.baseDir, {
-          plugins: [
-            rollupDeclarationsPlugin('declarations', 'no-such-type-checker'),
-          ],
-        })
-      ).rejects.toThrow('Failed to generate declarations');
-    });
-
-    test('it always type-checks', async function () {
-      project = await generateCountingProject();
-
-      await runRollup(project.baseDir, {
-        plugins: [rollupDeclarationsPlugin('declarations', FAKE_TYPE_COMMAND)],
-      });
-
-      expect(await typeRunCount(project)).toBe(1);
-    });
-
-    test('the options object form accepts a command', async function () {
-      project = await generateCountingProject();
-
-      await runRollup(project.baseDir, {
+  describe('a type-check without an exit code', function () {
+    function build(command: string, ...plugins: Plugin[]) {
+      return runRollup(project!.baseDir, {
         plugins: [
-          rollupDeclarationsPlugin('declarations', {
-            command: FAKE_TYPE_COMMAND,
-          }),
+          rollupDeclarationsPlugin('declarations', command),
+          ...plugins,
         ],
       });
+    }
 
-      expect(await typeRunCount(project)).toBe(1);
+    test('being killed by a signal fails the build', async function () {
+      project = await generateKilledProject();
+
+      await expect(build(KILLED_COMMAND)).rejects.toThrow(
+        'Failed to generate declarations'
+      );
+    });
+
+    test('failing to spawn fails the build', async function () {
+      project = await generateKilledProject();
+
+      await expect(build('no-such-type-checker')).rejects.toThrow(
+        'Failed to generate declarations'
+      );
+    });
+
+    test('failing before rollup writes the bundle is not an unhandled rejection', async function () {
+      project = await generateKilledProject();
+
+      // keeps rollup busy until well after the command has failed
+      const slow: Plugin = {
+        name: 'slow',
+        transform: () =>
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
+      };
+
+      await expect(build('no-such-type-checker', slow)).rejects.toThrow(
+        'Failed to generate declarations'
+      );
+    });
+
+    test('is a warning in watch mode', async function () {
+      project = await generateKilledProject();
+
+      const warnings = await runRollupWatch(
+        project.baseDir,
+        rollupDeclarationsPlugin('declarations', KILLED_COMMAND)
+      );
+
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('SIGKILL');
     });
   });
 });

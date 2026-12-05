@@ -25,6 +25,8 @@ interface EmbroiderBundle {
   load: () => Promise<{ default: Record<string, unknown> }>;
 }
 
+type EngineLoader = () => Promise<unknown>;
+
 const waiter = buildWaiter('@embroider/router:lazy-route-waiter');
 
 function embroiderBundles(): {
@@ -37,6 +39,7 @@ function embroiderBundles(): {
 class EmbroiderRouter extends EmberRouter {
   private seenByRoute = new Set<string>();
   private registeredBundles = new Map<EmbroiderBundle, { promise: Promise<void>; loaded: boolean }>();
+  private loaderBundles = new WeakMap<EngineLoader, EmbroiderBundle>();
 
   private lazyRoute(this: this & Internals, routeName: string): EmbroiderBundle | undefined {
     let bundles = embroiderBundles();
@@ -57,11 +60,40 @@ class EmbroiderRouter extends EmberRouter {
     // mappings from routeName to the engines "original name" (which we know at build time).
     let bundles = embroiderBundles();
     let engine = this._engineInfoByRoute[routeName];
-    if (engine && bundles._embroiderEngineBundles_) {
-      let engineName = engine.name;
-      return bundles._embroiderEngineBundles_.find(bundle => bundle.names.indexOf(engineName) !== -1);
+    if (!engine) {
+      return undefined;
     }
-    return undefined;
+    let engineName = engine.name;
+    return (
+      bundles._embroiderEngineBundles_?.find(bundle => bundle.names.indexOf(engineName) !== -1) ??
+      this.engineLoader(engineName)
+    );
+  }
+
+  // Without a bundle, a lazy engine can be registered in a strict resolver's
+  // `modules` as a loader, `'./engines/blog': () => import('blog/engine')`,
+  // until its first visit. An arrow or async function has no prototype, and an
+  // Engine class always has one. Ask the resolver rather than the registry,
+  // which would cache the loader as the engine.
+  private engineLoader(engineName: string): EmbroiderBundle | undefined {
+    let resolver = getOwner(this)?.lookup('resolver:current') as Resolver | undefined;
+    let found = resolver?.resolve(`engine:${engineName}`);
+    if (!resolver || typeof found !== 'function' || 'prototype' in found) {
+      return undefined;
+    }
+    let loader = found as EngineLoader;
+    let bundle = this.loaderBundles.get(loader);
+    if (!bundle) {
+      // Replace the loader under the name the resolver found it by, which may
+      // differ from the engine's (`my_engine` is looked up as `my-engine`).
+      let [, name] = resolver.normalize(`engine:${engineName}`).split(':');
+      bundle = {
+        names: [engineName],
+        load: async () => ({ default: { [`./engines/${name}`]: await loader() } }),
+      };
+      this.loaderBundles.set(loader, bundle);
+    }
+    return bundle;
   }
 
   private isEngine(this: this & Internals, name: string): boolean {

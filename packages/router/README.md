@@ -10,7 +10,8 @@ of lazy route bundles and loads them when needed.
 - Node.js v16 or above
 
 This router only works in an app that Embroider builds
-with route splitting or lazy engines.
+with route splitting or lazy engines,
+or one that registers lazy engines as loaders (see below).
 If you do not use route splitting,
 import the stock router from `@ember/routing/router`.
 
@@ -61,6 +62,24 @@ In your `ember-cli-build.js` file, list the routes to split out of the app:
 ```js
 return compatBuild(app, buildOnce, { splitAtRoutes: ['my-route'] });
 ```
+
+## Lazy engines in `modules`
+
+An app on a strict resolver (`Application#modules`, from Ember 7.3) can register a lazy engine as a loader instead of a bundle:
+
+```js
+export default class App extends Application {
+  modules = {
+    './router': Router,
+    './route-maps/blog': blogRoutes,
+    './engines/blog': () => import('blog/engine'),
+  };
+}
+```
+
+The router calls the loader the first time one of the engine's routes is entered, and registers the module it returns in its place. The route map stays eager, because the router needs it to build its routes. Write the loader as an arrow or async function: a `function` has a prototype, so the router would take it for the Engine class.
+
+Loaders for nested engines go in the app's `modules` too, because Ember builds every routable engine from the app. This needs a strict resolver: `ember-resolver` keys engines as `<name>/engine`, so the router can't replace a loader registered there.
 
 ## Notes on usage with pods
 

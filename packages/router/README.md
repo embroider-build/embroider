@@ -62,6 +62,12 @@ In your `ember-cli-build.js` file, list the routes to split out of the app:
 return compatBuild(app, buildOnce, { splitAtRoutes: ['my-route'] });
 ```
 
+## Loading states
+
+A lazy route or engine can only be entered once its bundle has downloaded. While a transition waits for it, the router fires Ember's `loading` event from the closest route that has already loaded, at the same point Ember fires it for a slow model hook.
+
+Ember then handles the event as it would for a slow model hook, but only routes that have loaded take part. For a top-level lazy route that's `app/templates/loading` (or `application-loading`). The lazy route's own `<route>-loading` template isn't used, and neither is any loading template inside the bundle. `loading` actions run too, with the closest loaded route as `originRoute`.
+
 ## Notes on usage with pods
 
 If you use the pod file layout for your routes, you have to make sure to set a non-undefined `podModulePrefix` in your `config/environment.js`. `podModulePrefix: ''` is also allowed. Otherwise, your pod routes will not be picked up by Embroider.

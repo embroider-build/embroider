@@ -81,6 +81,7 @@ Scenarios.fromProject(() => new Project())
         renamePackages?: Record<string, string>;
         addonMeta?: Partial<AddonMeta>;
         fastbootFiles?: { [appName: string]: { localFilename: string; shadowedFilename: string | undefined } };
+        extraEngines?: CompatResolverOptions['engines'];
       }
 
       let configure: (opts?: ConfigureOpts) => Promise<void>;
@@ -102,6 +103,45 @@ Scenarios.fromProject(() => new Project())
           null,
           2
         );
+      }
+
+      // A v2 engine at node_modules/my-engine that exports only `exports`, with
+      // `addons` as dependencies providing app-js. app.js imports its
+      // engine.js, so the audit reaches it.
+      function givenV2Engine({
+        exports,
+        files,
+        addons = [],
+      }: {
+        exports: Record<string, string>;
+        files: Record<string, string>;
+        addons?: string[];
+      }): CompatResolverOptions['engines'][number] {
+        let root = resolve(app.dir, 'node_modules', 'my-engine');
+        givenFiles({
+          'node_modules/my-engine/package.json': JSON.stringify({
+            name: 'my-engine',
+            keywords: ['ember-addon', 'ember-engine'],
+            'ember-addon': { version: 2, type: 'addon' },
+            exports,
+            dependencies: Object.fromEntries(addons.map(name => [name, '*'])),
+          }),
+          ...Object.fromEntries(
+            Object.entries(files).map(([name, content]) => [`node_modules/my-engine/${name}`, content])
+          ),
+          'app.js': `import "my-engine/engine.js"`,
+        });
+        return {
+          packageName: 'my-engine',
+          isLazy: true,
+          root,
+          fastbootFiles: {},
+          activeAddons: addons.map(name => ({
+            name,
+            root: resolve(app.dir, 'node_modules', name),
+            canResolveFromFile: resolve(root, 'package.json'),
+          })),
+        };
       }
 
       hooks.beforeEach(async assert => {
@@ -149,6 +189,7 @@ Scenarios.fromProject(() => new Project())
                   },
                 ],
               },
+              ...(opts?.extraEngines ?? []),
             ],
             modulePrefix: 'my-app',
             podModulePrefix: opts?.podModulePrefix,
@@ -302,6 +343,133 @@ Scenarios.fromProject(() => new Project())
           `);
 
           pairModule.resolves(templateFile).to('./templates/components/hello-world.hbs');
+        });
+
+        test('component in a v2 engine whose exports leave out other candidates', async function () {
+          let myEngine = givenV2Engine({
+            exports: { './engine.js': './engine.js', './components/*': './components/*.js' },
+            files: {
+              'engine.js': `import "@embroider/virtual/components/hello-world"`,
+              'components/hello-world.js': '',
+            },
+          });
+
+          await configure({ extraEngines: [myEngine] });
+
+          expectAudit
+            .module('./node_modules/my-engine/engine.js')
+            .resolves('@embroider/virtual/components/hello-world')
+            .to('./node_modules/my-engine/components/hello-world.js');
+        });
+
+        test('component from an addon app tree in a v2 engine', async function () {
+          let myEngine = givenV2Engine({
+            exports: { './engine.js': './engine.js' },
+            files: { 'engine.js': `import "@embroider/virtual/components/hello-world"` },
+            addons: ['my-addon'],
+          });
+          givenFiles({ 'node_modules/my-addon/_app_/components/hello-world.js': '' });
+
+          await configure({
+            addonMeta: { 'app-js': { './components/hello-world.js': './_app_/components/hello-world.js' } },
+            extraEngines: [myEngine],
+          });
+
+          expectAudit
+            .module('./node_modules/my-engine/engine.js')
+            .resolves('@embroider/virtual/components/hello-world')
+            .to('./node_modules/my-addon/_app_/components/hello-world.js');
+        });
+
+        test('helper from an addon app tree in a v2 engine that exports no helpers', async function () {
+          let myEngine = givenV2Engine({
+            exports: { './engine.js': './engine.js' },
+            files: { 'engine.js': `import "@embroider/virtual/helpers/hello-world"` },
+            addons: ['my-addon'],
+          });
+          givenFiles({ 'node_modules/my-addon/_app_/helpers/hello-world.js': '' });
+
+          await configure({
+            addonMeta: { 'app-js': { './helpers/hello-world.js': './_app_/helpers/hello-world.js' } },
+            extraEngines: [myEngine],
+          });
+
+          expectAudit
+            .module('./node_modules/my-engine/engine.js')
+            .resolves('@embroider/virtual/helpers/hello-world')
+            .to('./node_modules/my-addon/_app_/helpers/hello-world.js');
+        });
+
+        test('modifier from an addon app tree in a v2 engine that exports no modifiers', async function () {
+          let myEngine = givenV2Engine({
+            exports: { './engine.js': './engine.js' },
+            files: { 'engine.js': `import "@embroider/virtual/modifiers/hello-world"` },
+            addons: ['my-addon'],
+          });
+          givenFiles({ 'node_modules/my-addon/_app_/modifiers/hello-world.js': '' });
+
+          await configure({
+            addonMeta: { 'app-js': { './modifiers/hello-world.js': './_app_/modifiers/hello-world.js' } },
+            extraEngines: [myEngine],
+          });
+
+          expectAudit
+            .module('./node_modules/my-engine/engine.js')
+            .resolves('@embroider/virtual/modifiers/hello-world')
+            .to('./node_modules/my-addon/_app_/modifiers/hello-world.js');
+        });
+
+        test('self-import from an addon app tree in a v2 engine', async function () {
+          let myEngine = givenV2Engine({
+            exports: { './engine.js': './engine.js' },
+            files: { 'engine.js': `import "my-engine/hello-world"` },
+            addons: ['my-addon'],
+          });
+          givenFiles({ 'node_modules/my-addon/_app_/hello-world.js': '' });
+
+          await configure({
+            addonMeta: { 'app-js': { './hello-world.js': './_app_/hello-world.js' } },
+            extraEngines: [myEngine],
+          });
+
+          expectAudit
+            .module('./node_modules/my-engine/engine.js')
+            .resolves('my-engine/hello-world')
+            .to('./node_modules/my-addon/_app_/hello-world.js');
+        });
+
+        test('ambiguous component in a v2 engine that exports only its components', async function () {
+          let myEngine = givenV2Engine({
+            exports: { './engine.js': './engine.js', './components/*': './components/*.js' },
+            files: {
+              'engine.js': `import "@embroider/virtual/ambiguous/hello-world"`,
+              'components/hello-world.js': '',
+            },
+          });
+
+          await configure({ extraEngines: [myEngine] });
+
+          expectAudit
+            .module('./node_modules/my-engine/engine.js')
+            .resolves('@embroider/virtual/ambiguous/hello-world')
+            .to('./node_modules/my-engine/components/hello-world.js');
+        });
+
+        test('ambiguous helper in a v2 engine that exports its helpers', async function () {
+          let myEngine = givenV2Engine({
+            exports: { './engine.js': './engine.js', './helpers/*': './helpers/*.js' },
+            files: {
+              'engine.js': `import "@embroider/virtual/ambiguous/hello-world"`,
+              'helpers/hello-world.js': '',
+            },
+          });
+
+          await configure({ extraEngines: [myEngine] });
+
+          expectAudit
+            .module('./node_modules/my-engine/engine.js')
+            .resolves('@embroider/virtual/ambiguous/hello-world')
+            .to('./node_modules/my-engine/helpers/hello-world.js');
         });
 
         test('explicitly namedspaced component', async function () {

@@ -1035,10 +1035,27 @@ export class Resolver {
       // Known upstream bugs this works around:
       // - https://github.com/vitejs/vite/issues/9731
       if (pkg.packageJSON.exports) {
-        let found = resolveExports(pkg.packageJSON, request.specifier, {
-          browser: true,
-          conditions: ['default', 'imports'],
-        });
+        let found: ReturnType<typeof resolveExports>;
+        try {
+          found = resolveExports(pkg.packageJSON, request.specifier, {
+            browser: true,
+            conditions: ['default', 'imports'],
+          });
+        } catch (err) {
+          // resolve.exports throws when `exports` doesn't resolve the subpath.
+          // An engine (which also means the app) can still get that module
+          // from an addon's app tree, which fallbackResolve searches once this
+          // isn't found. Loose-mode templates in a v2 engine probe several
+          // such subpaths for every component, helper and modifier they invoke.
+          if (this.engineConfig(pkg.name)) {
+            return logTransition(
+              `v2 engine self-import not in exports (${(err as Error).message})`,
+              request,
+              request.notFound()
+            );
+          }
+          throw err;
+        }
         if (found?.[0]) {
           return logTransition(
             `v2 self-import with package.json exports`,

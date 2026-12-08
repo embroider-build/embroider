@@ -1042,11 +1042,12 @@ export class Resolver {
             conditions: ['default', 'imports'],
           });
         } catch (err) {
-          // resolve.exports throws when `exports` doesn't resolve the subpath.
-          // An engine (which also means the app) can still get that module
-          // from an addon's app tree, which fallbackResolve searches once this
-          // isn't found. Loose-mode templates in a v2 engine probe several
-          // such subpaths for every component, helper and modifier they invoke.
+          // resolveExports throws ("Missing ... specifier") for a subpath that
+          // `exports` doesn't list. Compat resolves an engine's loose-mode
+          // invocations by probing several candidate subpaths, and the module
+          // can also come from app-js that compat merges into the engine, which
+          // fallbackResolve searches next. So an engine (the app included) gets
+          // not found here instead of an error.
           if (this.engineConfig(pkg.name)) {
             return logTransition(
               `v2 engine self-import not in exports (${(err as Error).message})`,

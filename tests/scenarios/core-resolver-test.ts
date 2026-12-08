@@ -105,9 +105,10 @@ Scenarios.fromProject(() => new Project())
         );
       }
 
-      // A v2 engine at node_modules/my-engine that exports only `exports`, with
-      // `addons` as dependencies providing app-js. app.js imports its
-      // engine.js, so the audit reaches it.
+      // An engine published as a v2 addon (the `ember-engine` keyword and an
+      // `exports` map) at node_modules/my-engine. `addons` are its dependencies
+      // whose app-js compat merges into the engine. app.js imports engine.js,
+      // so the audit reaches it.
       function givenV2Engine({
         exports,
         files,

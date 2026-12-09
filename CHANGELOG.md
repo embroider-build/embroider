@@ -1,5 +1,22 @@
 # Embroider Changelog
 
+## Release (2026-12-09)
+
+* @embroider/addon-dev 8.6.1 (patch)
+* @embroider/router 4.1.0 (minor)
+
+#### :rocket: Enhancement
+* `@embroider/router`
+  * [#2873](https://github.com/embroider-build/embroider/pull/2873) router: show a loading state while a lazy bundle downloads ([@aklkv](https://github.com/aklkv))
+
+#### :bug: Bug Fix
+* `@embroider/addon-dev`
+  * [#2802](https://github.com/embroider-build/embroider/pull/2802) Fail the build when the declarations type-check is killed or can't be spawned ([@wagenet](https://github.com/wagenet))
+
+#### Committers: 2
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+- Peter Wagenet ([@wagenet](https://github.com/wagenet))
+
 ## Release (2026-12-03)
 
 * @embroider/core 4.6.11 (patch)

@@ -1,7 +1,17 @@
 {
   "solution": {
     "@embroider/addon-dev": {
-      "oldVersion": "8.6.0"
+      "impact": "patch",
+      "oldVersion": "8.6.0",
+      "newVersion": "8.6.1",
+      "tagName": "latest",
+      "constraints": [
+        {
+          "impact": "patch",
+          "reason": "Appears in changelog section :bug: Bug Fix"
+        }
+      ],
+      "pkgJSONPath": "./packages/addon-dev/package.json"
     },
     "@embroider/addon-shim": {
       "oldVersion": "1.11.0"
@@ -19,17 +29,7 @@
       "oldVersion": "1.0.1"
     },
     "@embroider/core": {
-      "impact": "patch",
-      "oldVersion": "4.6.10",
-      "newVersion": "4.6.11",
-      "tagName": "latest",
-      "constraints": [
-        {
-          "impact": "patch",
-          "reason": "Appears in changelog section :bug: Bug Fix"
-        }
-      ],
-      "pkgJSONPath": "./packages/core/package.json"
+      "oldVersion": "4.6.11"
     },
     "@embroider/hbs-loader": {
       "oldVersion": "4.0.0"
@@ -44,7 +44,17 @@
       "oldVersion": "0.2.0"
     },
     "@embroider/router": {
-      "oldVersion": "4.0.1"
+      "impact": "minor",
+      "oldVersion": "4.0.1",
+      "newVersion": "4.1.0",
+      "tagName": "latest",
+      "constraints": [
+        {
+          "impact": "minor",
+          "reason": "Appears in changelog section :rocket: Enhancement"
+        }
+      ],
+      "pkgJSONPath": "./packages/router/package.json"
     },
     "@embroider/shared-internals": {
       "oldVersion": "3.2.1"
@@ -56,5 +66,5 @@
       "oldVersion": "1.8.3"
     }
   },
-  "description": "## Release (2026-12-03)\n\n* @embroider/core 4.6.11 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/core`\n  * [#2877](https://github.com/embroider-build/embroider/pull/2877) Treat a missing _fastboot_ directory as empty ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n\n#### Committers: 1\n- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n"
+  "description": "## Release (2026-12-09)\n\n* @embroider/addon-dev 8.6.1 (patch)\n* @embroider/router 4.1.0 (minor)\n\n#### :rocket: Enhancement\n* `@embroider/router`\n  * [#2873](https://github.com/embroider-build/embroider/pull/2873) router: show a loading state while a lazy bundle downloads ([@aklkv](https://github.com/aklkv))\n\n#### :bug: Bug Fix\n* `@embroider/addon-dev`\n  * [#2802](https://github.com/embroider-build/embroider/pull/2802) Fail the build when the declarations type-check is killed or can't be spawned ([@wagenet](https://github.com/wagenet))\n\n#### Committers: 2\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n- Peter Wagenet ([@wagenet](https://github.com/wagenet))\n"
 }

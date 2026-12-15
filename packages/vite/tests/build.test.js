@@ -27,7 +27,6 @@ function fakeWatchingBuild() {
   const child = new EventEmitter();
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
-  child.kill = vi.fn();
   return child;
 }
 
@@ -38,6 +37,7 @@ function reportFirstBuild(watchingBuild) {
 
 describe('@embroider/vite builder plugin', () => {
   let watchingBuild;
+  let forkOptions;
   let server;
 
   beforeEach(async () => {
@@ -45,7 +45,8 @@ describe('@embroider/vite builder plugin', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
     watchingBuild = fakeWatchingBuild();
-    fork.mockImplementation(() => {
+    fork.mockImplementation((_modulePath, _args, options) => {
+      forkOptions = options;
       setImmediate(() => reportFirstBuild(watchingBuild));
       return watchingBuild;
     });
@@ -66,12 +67,21 @@ describe('@embroider/vite builder plugin', () => {
   });
 
   it('keeps the watching build running while the dev server is open', () => {
-    expect(watchingBuild.kill).not.toHaveBeenCalled();
+    expect(forkOptions.signal.aborted).toBe(false);
   });
 
   it('stops the watching build when the dev server closes', async () => {
     await server.close();
 
-    expect(watchingBuild.kill).toHaveBeenCalledOnce();
+    expect(forkOptions.signal.aborted).toBe(true);
+  });
+
+  it('takes the abort of the watching build as no failure', async () => {
+    await server.close();
+
+    // Node reports a child process stopped through its signal with an error named "AbortError".
+    const abortError = Object.assign(new Error('The operation was aborted'), { name: 'AbortError', code: 'ABORT_ERR' });
+
+    expect(() => watchingBuild.emit('error', abortError)).not.toThrow();
   });
 });

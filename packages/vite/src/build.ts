@@ -101,7 +101,6 @@ export function compatPrebuild(): Plugin {
       buildPromise = emberBuild(viteCommand, viteMode, resolvableExtensions, watcher.signal);
       await buildPromise;
     },
-    // Vite calls this when the dev server closes, which is when the watching build has to stop too.
     closeBundle() {
       watcher.abort();
     },

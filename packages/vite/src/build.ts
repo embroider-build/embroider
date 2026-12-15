@@ -41,9 +41,15 @@ export function emberBuild(
       {
         silent: true,
         env,
+        signal: stopWatching,
       }
     );
-    stopWatching?.addEventListener('abort', () => child.kill(), { once: true });
+    // An AbortError marks the build as stopped through `stopWatching`.
+    child.on('error', error => {
+      if (error.name !== 'AbortError') {
+        reject(error);
+      }
+    });
     child.on('exit', code => (code === 0 ? resolve() : reject(new Error('ember build --watch failed'))));
     child.on('spawn', () => {
       child.stderr?.on('data', data => {

@@ -44,7 +44,6 @@ export function emberBuild(
         signal: stopWatching,
       }
     );
-    // An AbortError marks the build as stopped through `stopWatching`.
     child.on('error', error => {
       if (error.name !== 'AbortError') {
         reject(error);

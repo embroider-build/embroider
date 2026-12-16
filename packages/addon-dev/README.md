@@ -52,7 +52,7 @@ export const templates = import.meta.glob('./templates/**/*.gjs', { eager: true 
 // { "./templates/application.gjs": <module>, "./templates/post/edit.gjs": <module> }
 ```
 
-Patterns are relative to the file (`./` or `../`) and can't reach outside your `srcDir`. A pattern can be a string or an array, where `!` excludes matches. The only option is `eager`; without it, each value is a function that imports the module. As in Vite, dotfiles, `node_modules` and the importing file itself are never matched. The plugin runs after your other transforms wherever it's listed, so add it anywhere in `plugins`.
+Patterns are relative to the file (`./` or `../`) and can't reach outside your `srcDir`. A pattern can be a string or an array, where `!` excludes matches. It takes Vite's `eager` and `import` options: without `eager`, each value is a function that imports the module, and `import: 'default'` (or another export's name) gives that export instead of the whole module. As in Vite, dotfiles, `node_modules` and the importing file itself are never matched. The plugin runs after your other transforms wherever it's listed, so add it anywhere in `plugins`.
 
 Patterns match the files on disk. A template-only component written as a standalone `.hbs` file matches as `./components/foo.hbs`, not `./components/foo.js`.
 

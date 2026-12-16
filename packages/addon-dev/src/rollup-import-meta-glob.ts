@@ -16,6 +16,9 @@ interface GlobCall {
   // with `!` kept on the excluding ones.
   patterns: string[];
   eager: boolean;
+  // The export to take from each match, Vite's `import` option. Undefined for
+  // the whole module.
+  importName: string | undefined;
 }
 
 function isImportMetaGlob(node: AstNode): boolean {
@@ -119,32 +122,54 @@ function readGlobCall(
   });
 
   let eager = false;
+  let importName: string | undefined;
   if (optionsArg) {
-    let supported =
-      optionsArg.type === 'ObjectExpression' &&
-      optionsArg.properties.every(
-        (property: AstNode) =>
-          property.type === 'Property' &&
-          !property.computed &&
-          (property.key.name ?? property.key.value) === 'eager' &&
-          property.value.type === 'Literal' &&
-          typeof property.value.value === 'boolean'
-      );
-    if (!supported) {
+    let unsupported = () =>
       context.error(
-        `${where}: the only supported option is a literal \`eager: true\` or \`eager: false\`.`
+        `${where}: the only supported options are a literal \`eager\` boolean and a literal \`import\` string.`
       );
+    if (optionsArg.type !== 'ObjectExpression') {
+      unsupported();
     }
-    eager = optionsArg.properties.some(
-      (property: AstNode) => property.value.value === true
-    );
+    for (let property of optionsArg.properties as AstNode[]) {
+      let key =
+        property.type === 'Property' && !property.computed
+          ? property.key.name ?? property.key.value
+          : undefined;
+      if (
+        key === 'eager' &&
+        property.value.type === 'Literal' &&
+        typeof property.value.value === 'boolean'
+      ) {
+        eager = property.value.value;
+      } else if (
+        key === 'import' &&
+        stringValue(property.value) !== undefined
+      ) {
+        let value = stringValue(property.value)!;
+        // As in Vite, '' and '*' are the whole module.
+        if (value === '' || value === '*') {
+          importName = undefined;
+        } else if (
+          /^[\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*$/u.test(value)
+        ) {
+          importName = value;
+        } else {
+          context.error(
+            `${where}: \`import\` must be "*" or an identifier, but got "${value}".`
+          );
+        }
+      } else {
+        unsupported();
+      }
+    }
   }
 
   if (rest.length > 0) {
     context.error(`${where}: expected at most two arguments.`);
   }
 
-  return { node, patterns, eager };
+  return { node, patterns, eager, importName };
 }
 
 // Matches the patterns from `base`, the directory shared by all of them, so
@@ -208,7 +233,7 @@ export default function importMetaGlob(args: { srcDir: string }): Plugin {
         let s = new MagicString(code);
         let imports: string[] = [];
 
-        calls.forEach(({ node, patterns, eager }, callIndex) => {
+        calls.forEach(({ node, patterns, eager, importName }, callIndex) => {
           let ups = Math.max(
             ...patterns.map((p) => leadingUps(p.replace(/^!/, '')))
           );
@@ -231,10 +256,17 @@ export default function importMetaGlob(args: { srcDir: string }): Plugin {
               let specifier = JSON.stringify(key);
               if (eager) {
                 let name = `__embroider_glob_${callIndex}_${fileIndex}`;
-                imports.push(`import * as ${name} from ${specifier};`);
+                let binding = importName
+                  ? `{ ${importName} as ${name} }`
+                  : `* as ${name}`;
+                imports.push(`import ${binding} from ${specifier};`);
                 return `${specifier}: ${name}`;
               }
-              return `${specifier}: () => import(${specifier})`;
+              let load = `import(${specifier})`;
+              if (importName) {
+                load += `.then((m) => m[${JSON.stringify(importName)}])`;
+              }
+              return `${specifier}: () => ${load}`;
             }
           );
           s.overwrite(node.start, node.end, `{${entries.join(', ')}}`);

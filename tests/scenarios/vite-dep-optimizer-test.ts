@@ -4,7 +4,7 @@ import QUnit from 'qunit';
 import CommandWatcher from './helpers/command-watcher';
 import { setupAuditTest, type Import } from '@embroider/test-support/audit-assertions';
 import fetch from 'node-fetch';
-import { writeFileSync, readdirSync, rmSync, existsSync } from 'fs-extra';
+import { writeFileSync, readdirSync, readJSONSync, rmSync, existsSync } from 'fs-extra';
 import { join } from 'path';
 import execa from 'execa';
 import os from 'os';
@@ -72,6 +72,13 @@ app.forEachScenario(scenario => {
       assert: Assert,
       optimizedFiles: string[]
     ) {
+      /**
+       * @embroider/vite prebundles all public ember-source modules,
+       * so that the first import of one in a new file does not make Vite optimize again.
+       * The app uses only some of them.
+       */
+      optimizedFiles = optimizedFiles.filter(f => !f.startsWith('ember-source_'));
+
       const used: string[] = [];
       Object.keys(expectAudit.modules).forEach(m => {
         if (m.includes('.vite/deps')) {
@@ -222,6 +229,38 @@ app.forEachScenario(scenario => {
           );
           return true;
         });
+      });
+
+      test('a new import of an ember-source module does not optimize again', async function (assert) {
+        let emberSource = readJSONSync(join(app.dir, 'node_modules', 'ember-source', 'package.json'));
+
+        if (emberSource['ember-addon']?.version !== 2) {
+          assert.expect(0);
+          return;
+        }
+
+        await expectAudit.rerun();
+
+        let metadata = join(app.dir, 'node_modules', '.vite', 'deps', '_metadata.json');
+        let { browserHash } = readJSONSync(metadata);
+
+        writeFileSync(
+          join(app.dir, 'app/dep-tests.js'),
+          `
+        import { registerDestructor } from '@ember/destroyable';
+        console.log(registerDestructor);
+      `
+        );
+        await server.waitFor(/page reload/, rebuildTimeout);
+        await expectAudit.rerun();
+
+        expectAudit.module(/dep-tests\.js/).withContents((_src, imports) => {
+          assert.strictEqual(imports.length, 1, 'found the @ember/destroyable import');
+          assert.ok(imports.every(isOptimizedImport), `@ember/destroyable is optimized: ${imports[0]?.source}`);
+          return true;
+        });
+
+        assert.strictEqual(readJSONSync(metadata).browserHash, browserHash, 'the dep optimizer did not run again');
       });
 
       test('all optimized deps are used', async function (assert) {

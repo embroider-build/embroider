@@ -1,17 +1,7 @@
 {
   "solution": {
     "@embroider/addon-dev": {
-      "impact": "patch",
-      "oldVersion": "8.6.0",
-      "newVersion": "8.6.1",
-      "tagName": "latest",
-      "constraints": [
-        {
-          "impact": "patch",
-          "reason": "Appears in changelog section :bug: Bug Fix"
-        }
-      ],
-      "pkgJSONPath": "./packages/addon-dev/package.json"
+      "oldVersion": "8.6.1"
     },
     "@embroider/addon-shim": {
       "oldVersion": "1.11.0"
@@ -44,17 +34,7 @@
       "oldVersion": "0.2.0"
     },
     "@embroider/router": {
-      "impact": "minor",
-      "oldVersion": "4.0.1",
-      "newVersion": "4.1.0",
-      "tagName": "latest",
-      "constraints": [
-        {
-          "impact": "minor",
-          "reason": "Appears in changelog section :rocket: Enhancement"
-        }
-      ],
-      "pkgJSONPath": "./packages/router/package.json"
+      "oldVersion": "4.1.0"
     },
     "@embroider/shared-internals": {
       "oldVersion": "3.2.1"
@@ -64,8 +44,8 @@
     },
     "@embroider/vite": {
       "impact": "patch",
-      "oldVersion": "1.8.3",
-      "newVersion": "1.8.4",
+      "oldVersion": "1.8.4",
+      "newVersion": "1.8.5",
       "tagName": "latest",
       "constraints": [
         {
@@ -76,5 +56,5 @@
       "pkgJSONPath": "./packages/vite/package.json"
     }
   },
-  "description": "## Release (2026-12-15)\n\n* @embroider/addon-dev 8.6.1 (patch)\n* @embroider/router 4.1.0 (minor)\n* @embroider/vite 1.8.4 (patch)\n\n#### :rocket: Enhancement\n* `@embroider/router`\n  * [#2873](https://github.com/embroider-build/embroider/pull/2873) router: show a loading state while a lazy bundle downloads ([@aklkv](https://github.com/aklkv))\n\n#### :bug: Bug Fix\n* `@embroider/vite`\n  * [#2883](https://github.com/embroider-build/embroider/pull/2883) run vite build with the app's vite bin instead of npx ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n* `@embroider/addon-dev`\n  * [#2802](https://github.com/embroider-build/embroider/pull/2802) Fail the build when the declarations type-check is killed or can't be spawned ([@wagenet](https://github.com/wagenet))\n\n#### Committers: 3\n- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n- Peter Wagenet ([@wagenet](https://github.com/wagenet))\n"
+  "description": "## Release (2026-12-15)\n\n* @embroider/vite 1.8.5 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/vite`\n  * [#2843](https://github.com/embroider-build/embroider/pull/2843) Stop the watching build when the dev server closes ([@andsmedeiros](https://github.com/andsmedeiros))\n\n#### Committers: 1\n- André Medeiros ([@andsmedeiros](https://github.com/andsmedeiros))\n"
 }

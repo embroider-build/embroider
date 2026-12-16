@@ -2,6 +2,17 @@
 
 ## Release (2026-12-15)
 
+* @embroider/vite 1.8.5 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/vite`
+  * [#2843](https://github.com/embroider-build/embroider/pull/2843) Stop the watching build when the dev server closes ([@andsmedeiros](https://github.com/andsmedeiros))
+
+#### Committers: 1
+- André Medeiros ([@andsmedeiros](https://github.com/andsmedeiros))
+
+## Release (2026-12-15)
+
 * @embroider/addon-dev 8.6.1 (patch)
 * @embroider/router 4.1.0 (minor)
 * @embroider/vite 1.8.4 (patch)

@@ -1,5 +1,16 @@
 # Embroider Changelog
 
+## Release (2026-12-16)
+
+* @embroider/addon-dev 8.7.0 (minor)
+
+#### :rocket: Enhancement
+* `@embroider/addon-dev`
+  * [#2886](https://github.com/embroider-build/embroider/pull/2886) addon-dev: support import.meta.glob's import option ([@aklkv](https://github.com/aklkv))
+
+#### Committers: 1
+- Alexey Kulakov ([@aklkv](https://github.com/aklkv))
+
 ## Release (2026-12-15)
 
 * @embroider/vite 1.8.5 (patch)

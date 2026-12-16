@@ -112,6 +112,72 @@ describe('importMetaGlob', () => {
     `);
   });
 
+  test('eager globs with import take that export from each match', async () => {
+    const root = project({
+      ...TEMPLATES,
+      'src/engine.js':
+        "export const modules = import.meta.glob('./templates/*.js', { eager: true, import: 'default' });\n",
+    });
+
+    const { code } = await transform(root, 'src/engine.js');
+
+    expect(code).toMatchInlineSnapshot(`
+      "import { default as __embroider_glob_0_0 } from "./templates/application.js";
+      import { default as __embroider_glob_0_1 } from "./templates/index.js";
+      export const modules = {"./templates/application.js": __embroider_glob_0_0, "./templates/index.js": __embroider_glob_0_1};
+      "
+    `);
+  });
+
+  test('lazy globs with import resolve to that export', async () => {
+    const root = project({
+      ...TEMPLATES,
+      'src/engine.js':
+        "export const modules = import.meta.glob('./templates/*.js', { import: 'setup' });\n",
+    });
+
+    const { code } = await transform(root, 'src/engine.js');
+
+    expect(code).toMatchInlineSnapshot(`
+      "export const modules = {"./templates/application.js": () => import("./templates/application.js").then((m) => m["setup"]), "./templates/index.js": () => import("./templates/index.js").then((m) => m["setup"])};
+      "
+    `);
+  });
+
+  test("import: '*' takes the whole module", async () => {
+    const root = project({
+      ...TEMPLATES,
+      'src/engine.js':
+        "export const modules = import.meta.glob('./templates/*.js', { eager: true, import: '*' });\n",
+    });
+
+    const { code } = await transform(root, 'src/engine.js');
+
+    expect(code).toMatchInlineSnapshot(`
+      "import * as __embroider_glob_0_0 from "./templates/application.js";
+      import * as __embroider_glob_0_1 from "./templates/index.js";
+      export const modules = {"./templates/application.js": __embroider_glob_0_0, "./templates/index.js": __embroider_glob_0_1};
+      "
+    `);
+  });
+
+  test('import can be a template literal, and its last value wins', async () => {
+    const root = project({
+      ...TEMPLATES,
+      'src/engine.js':
+        "export const modules = import.meta.glob('./templates/*.js', { import: '*', eager: true, import: `default` });\n",
+    });
+
+    const { code } = await transform(root, 'src/engine.js');
+
+    expect(code).toMatchInlineSnapshot(`
+      "import { default as __embroider_glob_0_0 } from "./templates/application.js";
+      import { default as __embroider_glob_0_1 } from "./templates/index.js";
+      export const modules = {"./templates/application.js": __embroider_glob_0_0, "./templates/index.js": __embroider_glob_0_1};
+      "
+    `);
+  });
+
   test('an array of patterns can exclude with !', async () => {
     const root = project({
       ...TEMPLATES,
@@ -414,8 +480,28 @@ describe('importMetaGlob', () => {
       ],
       [
         'for an unsupported option',
-        "import.meta.glob('./templates/*.js', { import: 'default' })",
-        /the only supported option is a literal `eager: true` or `eager: false`/,
+        "import.meta.glob('./templates/*.js', { query: '?raw' })",
+        /the only supported options are a literal `eager` boolean and a literal `import` string/,
+      ],
+      [
+        'for an option that is not a literal',
+        "import.meta.glob('./templates/*.js', { eager: pattern === '' })",
+        /the only supported options are a literal `eager` boolean and a literal `import` string/,
+      ],
+      [
+        'for an import that is not a string',
+        "import.meta.glob('./templates/*.js', { import: true })",
+        /the only supported options are a literal `eager` boolean and a literal `import` string/,
+      ],
+      [
+        'for spread options',
+        "import.meta.glob('./templates/*.js', { ...{ eager: true } })",
+        /the only supported options are a literal `eager` boolean and a literal `import` string/,
+      ],
+      [
+        'for an import that is not an identifier',
+        "import.meta.glob('./templates/*.js', { import: 'a-b' })",
+        /`import` must be "\*" or an identifier, but got "a-b"/,
       ],
       [
         'for more than two arguments',

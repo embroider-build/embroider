@@ -67,6 +67,7 @@ appScenarios
               'components/**/*.js',
               'asset-examples/**/*.js',
               'glob-examples/registry.js',
+              'glob-examples/entries/*.js',
             ], {
               exclude: ['**/-excluded/**/*'],
             }),
@@ -146,7 +147,11 @@ appScenarios
           'registry.js': `
             export const eager = import.meta.glob('./things/*', { eager: true });
             export const lazy = import.meta.glob(['./later/*', '!./later/d.js']);
+            export const defaults = import.meta.glob('./entries/*.js', { eager: true, import: 'default' });
           `,
+          entries: {
+            'e.js': `export default function e() { return 'e'; }`,
+          },
           things: {
             'a.js': `export default 'a';`,
             'b.gjs': `<template>b</template>`,
@@ -542,6 +547,11 @@ appScenarios
           registry.matches(`"./things/b.gjs": `);
           registry.matches(/"\.\/later\/c\.js": \(\) => import\(/);
           registry.doesNotMatch('"./later/d.js"');
+        });
+
+        test('an import.meta.glob of entrypoints keeps them in their own files', async function () {
+          expectFile('dist/glob-examples/registry.js').matches(/import \w+ from '\.\/entries\/e\.js'/);
+          expectFile('dist/glob-examples/entries/e.js').matches(`return 'e'`);
         });
 
         test('the addon has expected app-reexports', async function () {

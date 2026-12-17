@@ -38,7 +38,7 @@ export class EsBuildRequestAdapter implements RequestAdapter<Resolution<OnResolv
       return;
     }
 
-    if (path && importer && path[0] !== '\0' && !path.startsWith('virtual-module:')) {
+    if (path && importer && path[0] !== '\0' && !path.startsWith('virtual-module:') && !path.startsWith('virtual:')) {
       let fromFile = cleanUrl(importer);
       if (process.platform === 'win32') {
         // embroider uses real OS paths for filenames. Vite and Esbuild don't do so consistently.

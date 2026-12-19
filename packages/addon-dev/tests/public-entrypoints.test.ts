@@ -207,6 +207,33 @@ describe.each(Object.keys(bundlers))('publicEntrypoints with %s', (name) => {
     expect(files['own/leaf_.js']).toMatch(/\bextra\b/);
   });
 
+  test("an input key that a custom sanitizeFileName gives an entry's name doesn't take its file", async () => {
+    const files = await build({
+      input: (root) => ({ 'leaf-js': join(root, 'other/extra.js') }),
+      output: {
+        entryFileNames: 'own/[name]',
+        sanitizeFileName: (name) => name.replace(/-/g, '.'),
+      },
+    });
+    expect(files['leaf.js']).toMatch(/\bleaf\b/);
+    expect(files['own/leaf.js']).toMatch(/\bextra\b/);
+  });
+
+  // Windows doesn't allow control characters in file names.
+  test.skipIf(process.platform === 'win32')(
+    'an entry whose name has a control character keeps it',
+    async () => {
+      const entries = await buildEntries({
+        files: {
+          ...FILES,
+          'src/new\nline.js': "export const own = 'public';\n",
+        },
+        include: ['top.js', 'leaf.js', 'new\nline.js'],
+      });
+      expect(entries).toContain('new\nline.js');
+    }
+  );
+
   for (const [kind, input] of [
     ['a string', (root: string) => join(root, 'other/extra.js')],
     ['an array', (root: string) => [join(root, 'other/extra.js')]],

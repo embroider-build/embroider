@@ -1,5 +1,6 @@
 import walkSync from 'walk-sync';
 import path from 'path';
+import { realpathSync } from 'fs';
 import minimatch from 'minimatch';
 
 import type { InputOption, Plugin } from 'rollup';
@@ -11,7 +12,8 @@ function normalizeFileExt(fileName: string) {
 // What the default sanitizeFileName replaces with `_` in an input entry's
 // name, which includes the brackets of file name patterns. An emitted
 // chunk's `fileName` is used as it is.
-const UNSAFE_NAME = /["#$%&*+,:;<=>?[\]^`{|}]/;
+// eslint-disable-next-line no-control-regex
+const UNSAFE_NAME = /[\x00-\x1F"#$%&*+,:;<=>?[\]^`{|}\x7F]/;
 const UNSAFE_NAMES = new RegExp(UNSAFE_NAME.source, 'g');
 
 export default function publicEntrypoints(args: {
@@ -28,8 +30,9 @@ export default function publicEntrypoints(args: {
   // rest are emitted.
   let foundEntries: [string, string][] | undefined;
   let inputEntries: Map<string, string> = new Map();
-  // The input entries still in `input` once the build starts.
-  let builtAsInput: Set<string> = new Set();
+  // The input entries still in `input` once the build starts, each with the
+  // path the bundler resolves it to.
+  let builtAsInput: Map<string, string> = new Map();
 
   // Every public entrypoint, as its file name and id.
   function findEntries(): [string, string][] {
@@ -159,8 +162,14 @@ export default function publicEntrypoints(args: {
       return {
         ...options,
         entryFileNames(chunk) {
-          if (builtAsInput.has(chunk.name)) {
-            return chunk.name;
+          // A custom sanitizeFileName can give a chunk of the config's own
+          // input an entry's name, so check its module too.
+          let { name, facadeModuleId } = chunk;
+          if (
+            facadeModuleId &&
+            builtAsInput.get(name) === path.resolve(facadeModuleId)
+          ) {
+            return name;
           }
           return typeof entryFileNames === 'function'
             ? entryFileNames(chunk)
@@ -189,7 +198,7 @@ export default function publicEntrypoints(args: {
       // A later plugin can still have replaced the input. Resolving both
       // paths makes their separators match.
       let { input } = options;
-      builtAsInput = new Set(
+      builtAsInput = new Map(
         [...inputEntries]
           .filter(
             ([fileName, id]) =>
@@ -197,7 +206,7 @@ export default function publicEntrypoints(args: {
               typeof input[fileName] === 'string' &&
               path.resolve(input[fileName]) === path.resolve(id)
           )
-          .map(([fileName]) => fileName)
+          .map(([fileName, id]) => [fileName, realPath(id)])
       );
 
       for (let [fileName, id] of entries) {
@@ -207,6 +216,24 @@ export default function publicEntrypoints(args: {
       }
     },
   };
+}
+
+// The path a bundler resolves a file to, through symlinks. A template-only
+// component's `.js` doesn't exist, but its directory does.
+function realPath(file: string): string {
+  let resolved = path.resolve(file);
+  try {
+    return realpathSync(resolved);
+  } catch {
+    try {
+      return path.join(
+        realpathSync(path.dirname(resolved)),
+        path.basename(resolved)
+      );
+    } catch {
+      return resolved;
+    }
+  }
 }
 
 function inputAsObject(

@@ -127,6 +127,9 @@ importers:
       '@types/yargs':
         specifier: ^17.0.3
         version: 17.0.35
+      rolldown:
+        specifier: ^1.0.0-rc.9
+        version: 1.0.2
       rollup:
         specifier: ^3.23.0
         version: 3.30.0

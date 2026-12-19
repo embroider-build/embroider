@@ -8,7 +8,13 @@ import type {
   Plugin,
   PluginContextMeta,
 } from 'rollup';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 
@@ -217,6 +223,27 @@ describe.each(Object.keys(bundlers))('publicEntrypoints with %s', (name) => {
     });
     expect(files['leaf.js']).toMatch(/\bleaf\b/);
     expect(files['own/leaf.js']).toMatch(/\bextra\b/);
+  });
+
+  test('an entry whose id a plugin rewrites keeps its file name', async () => {
+    const files = await build({
+      plugins: () => [
+        {
+          name: 'rewrite-entry',
+          resolveId(source, _importer, { isEntry }) {
+            return isEntry && source.endsWith('leaf.js')
+              ? `${source}?rewritten`
+              : null;
+          },
+          load(id) {
+            return id.endsWith('?rewritten')
+              ? readFileSync(id.slice(0, -'?rewritten'.length), 'utf8')
+              : null;
+          },
+        },
+      ],
+    });
+    expect(files['leaf.js']).toMatch(/function leaf\(\)/);
   });
 
   // Windows doesn't allow control characters in file names.

@@ -1,6 +1,5 @@
 import walkSync from 'walk-sync';
 import path from 'path';
-import { realpathSync } from 'fs';
 import minimatch from 'minimatch';
 
 import type { InputOption, Plugin } from 'rollup';
@@ -31,8 +30,8 @@ export default function publicEntrypoints(args: {
   let foundEntries: [string, string][] | undefined;
   let inputEntries: Map<string, string> = new Map();
   // The input entries still in `input` once the build starts, each with the
-  // path the bundler resolves it to.
-  let builtAsInput: Map<string, string> = new Map();
+  // id the bundler resolves it to.
+  let builtAsInput: Map<string, string | undefined> = new Map();
 
   // Every public entrypoint, as its file name and id.
   function findEntries(): [string, string][] {
@@ -165,10 +164,7 @@ export default function publicEntrypoints(args: {
           // A custom sanitizeFileName can give a chunk of the config's own
           // input an entry's name, so check its module too.
           let { name, facadeModuleId } = chunk;
-          if (
-            facadeModuleId &&
-            builtAsInput.get(name) === path.resolve(facadeModuleId)
-          ) {
+          if (facadeModuleId && builtAsInput.get(name) === facadeModuleId) {
             return name;
           }
           return typeof entryFileNames === 'function'
@@ -198,15 +194,21 @@ export default function publicEntrypoints(args: {
       // A later plugin can still have replaced the input. Resolving both
       // paths makes their separators match.
       let { input } = options;
+      let retained = [...inputEntries].filter(
+        ([fileName, id]) =>
+          !Array.isArray(input) &&
+          typeof input[fileName] === 'string' &&
+          path.resolve(input[fileName]) === path.resolve(id)
+      );
       builtAsInput = new Map(
-        [...inputEntries]
-          .filter(
-            ([fileName, id]) =>
-              !Array.isArray(input) &&
-              typeof input[fileName] === 'string' &&
-              path.resolve(input[fileName]) === path.resolve(id)
+        await Promise.all(
+          retained.map(
+            async ([fileName, id]): Promise<[string, string | undefined]> => [
+              fileName,
+              (await this.resolve(id, undefined, { isEntry: true }))?.id,
+            ]
           )
-          .map(([fileName, id]) => [fileName, realPath(id)])
+        )
       );
 
       for (let [fileName, id] of entries) {
@@ -216,24 +218,6 @@ export default function publicEntrypoints(args: {
       }
     },
   };
-}
-
-// The path a bundler resolves a file to, through symlinks. A template-only
-// component's `.js` doesn't exist, but its directory does.
-function realPath(file: string): string {
-  let resolved = path.resolve(file);
-  try {
-    return realpathSync(resolved);
-  } catch {
-    try {
-      return path.join(
-        realpathSync(path.dirname(resolved)),
-        path.basename(resolved)
-      );
-    } catch {
-      return resolved;
-    }
-  }
 }
 
 function inputAsObject(

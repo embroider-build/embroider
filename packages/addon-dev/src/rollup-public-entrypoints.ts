@@ -2,11 +2,16 @@ import walkSync from 'walk-sync';
 import path from 'path';
 import minimatch from 'minimatch';
 
-import type { Plugin } from 'rollup';
+import type { InputOption, Plugin } from 'rollup';
 
 function normalizeFileExt(fileName: string) {
   return fileName.replace(/(?<!\.d)\.ts|\.hbs|\.gts|\.gjs$/, '.js');
 }
+
+// What Rollup's sanitizeFileName replaces in an input entry's name, which
+// includes the brackets of file name patterns. An emitted chunk's
+// `fileName` is used as it is.
+const UNSAFE_NAME = /["#$%&*+,:;<=>?[\]^`{|}]/;
 
 export default function publicEntrypoints(args: {
   srcDir: string;
@@ -15,81 +20,198 @@ export default function publicEntrypoints(args: {
 }): Plugin {
   const allEntryPoints: Set<string> = new Set();
 
+  // Rolldown turns an emitted entry that another entry reaches through a
+  // module in between into a facade over a hashed chunk
+  // (rolldown/rolldown#10991); an `input` entry stays whole. So entries go
+  // in `input` from the `options` hook, and the rest are emitted.
+  let foundEntries: [string, string][] | undefined;
+  let inputEntries: Map<string, string> = new Map();
+  // The input entries still in `input` once the build starts.
+  let builtAsInput: Set<string> = new Set();
+
+  // Every public entrypoint, as its file name and id.
+  function findEntries(): [string, string][] {
+    const include = [
+      ...args.include,
+      '**/*.hbs',
+      '**/*.ts',
+      '**/*.gts',
+      '**/*.gjs',
+    ];
+    let matches = walkSync(args.srcDir, {
+      globs: include,
+      ignore: args.exclude,
+    });
+
+    matches.forEach((m) => allEntryPoints.add(m));
+
+    let entries: [string, string][] = [];
+
+    for (let name of matches) {
+      // the matched file, but with the extension swapped with .js
+      let normalizedName = normalizeFileExt(name);
+
+      // anything that doesn't match the users patterns, and wasn't a template-only
+      // component needs to be an entry "as-is" so that other plugins may handle it.
+      let isTO = isTemplateOnly(matches, name);
+
+      let isHbs = path.extname(name) === '.hbs';
+
+      // hbs for-colocated components is handled by the rollup-hbs-plugin
+      // hbs for template-only components is handled in the isTO block
+      if (isHbs && !isTO) {
+        continue;
+      }
+
+      // these entries matched are **/*.hbs glob and are
+      // guaranteed to not have any corresponding file as a co-located component would have.
+      if (isTO) {
+        entries.push([normalizedName, path.join(args.srcDir, normalizedName)]);
+        continue;
+      }
+
+      // anything that matches one of the user's patterns is definitely an entry
+      let isUserDefined = args.include.some((pattern) =>
+        minimatch(name, pattern)
+      );
+
+      // additionally, we want entries where the pattern matches the supported
+      // file extensions above (TS, GTS, etc) as if they were already the built JS.
+      let wouldMatchIfBuilt = include.some((pattern) =>
+        minimatch(normalizedName, pattern)
+      );
+
+      if (isUserDefined || wouldMatchIfBuilt) {
+        entries.push([normalizedName, path.join(args.srcDir, name)]);
+      }
+    }
+
+    return entries;
+  }
+
   return {
     name: 'addon-modules',
 
-    async buildStart() {
-      const include = [
-        ...args.include,
-        '**/*.hbs',
-        '**/*.ts',
-        '**/*.gts',
-        '**/*.gjs',
-      ];
-      // wait a bit first https://github.com/nodejs/node/issues/4760
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      let matches = walkSync(args.srcDir, {
-        globs: include,
-        ignore: args.exclude,
-      });
+    options(options) {
+      foundEntries = undefined;
+      inputEntries = new Map();
 
-      matches.forEach((m) => allEntryPoints.add(m));
+      // Rolldown's watcher runs this hook once, so entries added or deleted
+      // later would be missed: keep emitting them there.
+      let { rolldownVersion } = this.meta as { rolldownVersion?: string };
+      if (rolldownVersion && this.meta.watchMode) {
+        return null;
+      }
+
+      // Turning a string or array input into an object would rename the
+      // config's own entries, so with one, the entries are emitted.
+      let input = inputAsObject(options.input);
+      if (!input) {
+        return null;
+      }
+
+      foundEntries = findEntries();
+      let counts: Map<string, number> = new Map();
+      for (let [fileName] of foundEntries) {
+        counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
+      }
+      // Two files with the same name, a name Rollup would rename, and a name
+      // the config's input already has are emitted, as before.
+      for (let [fileName, id] of foundEntries) {
+        if (
+          counts.get(fileName) === 1 &&
+          !UNSAFE_NAME.test(fileName) &&
+          !(fileName in input)
+        ) {
+          inputEntries.set(fileName, id);
+        }
+      }
+      if (inputEntries.size === 0) {
+        return null;
+      }
+
+      return {
+        ...options,
+        input: { ...input, ...Object.fromEntries(inputEntries) },
+      };
+    },
+
+    outputOptions(options) {
+      if (inputEntries.size === 0) {
+        return null;
+      }
+
+      // Each entry keeps its own file name, as an emitted chunk's `fileName`
+      // did, whatever `entryFileNames` and `sanitizeFileName` say.
+      let { entryFileNames = '[name].js', sanitizeFileName } = options;
+      let sanitize =
+        typeof sanitizeFileName === 'function' ? sanitizeFileName : undefined;
+      return {
+        ...options,
+        entryFileNames(chunk) {
+          if (builtAsInput.has(chunk.name)) {
+            return chunk.name;
+          }
+          return typeof entryFileNames === 'function'
+            ? entryFileNames(chunk)
+            : entryFileNames;
+        },
+        ...(sanitize && {
+          sanitizeFileName: (name: string) =>
+            builtAsInput.has(name) ? name : sanitize(name),
+        }),
+      };
+    },
+
+    async buildStart(options) {
+      let entries = foundEntries;
+      // Watching, look again for entries added or deleted since.
+      if (!entries || this.meta.watchMode) {
+        // wait a bit first https://github.com/nodejs/node/issues/4760
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        entries = findEntries();
+      }
 
       for (const name of allEntryPoints) {
         this.addWatchFile(path.resolve(args.srcDir, name));
       }
 
-      for (let name of matches) {
-        // the matched file, but with the extension swapped with .js
-        let normalizedName = normalizeFileExt(name);
+      // A later plugin can still have replaced the input. Resolving both
+      // paths makes their separators match.
+      let { input } = options;
+      builtAsInput = new Set(
+        [...inputEntries]
+          .filter(
+            ([fileName, id]) =>
+              !Array.isArray(input) &&
+              typeof input[fileName] === 'string' &&
+              path.resolve(input[fileName]) === path.resolve(id)
+          )
+          .map(([fileName]) => fileName)
+      );
 
-        // anything that doesn't match the users patterns, and wasn't a template-only
-        // component needs to be emitted "as-is" so that other plugins may handle it.
-        let isTO = isTemplateOnly(matches, name);
-
-        let isHbs = path.extname(name) === '.hbs';
-
-        // hbs for-colocated components is handled by the rollup-hbs-plugin
-        // hbs for template-only components is handled in the isTO block
-        if (isHbs && !isTO) {
-          continue;
-        }
-
-        // these chunks matched are **/*.hbs glob and are
-        // guaranteed to not have any corresponding file as a co-located component would have.
-        if (isTO) {
-          this.emitFile({
-            type: 'chunk',
-            id: path.join(args.srcDir, normalizedName),
-            fileName: normalizedName,
-          });
-
-          continue;
-        }
-
-        // anything that matches one of the user's patterns is definitely emitted
-        let isUserDefined = args.include.some((pattern) =>
-          minimatch(name, pattern)
-        );
-
-        // additionally, we want to emit chunks where the pattern matches the supported
-        // file extensions above (TS, GTS, etc) as if they were already the built JS.
-        let wouldMatchIfBuilt = include.some((pattern) =>
-          minimatch(normalizedName, pattern)
-        );
-
-        if (isUserDefined || wouldMatchIfBuilt) {
-          this.emitFile({
-            type: 'chunk',
-            id: path.join(args.srcDir, name),
-            fileName: normalizedName,
-          });
-
-          continue;
+      for (let [fileName, id] of entries) {
+        if (!builtAsInput.has(fileName) || inputEntries.get(fileName) !== id) {
+          this.emitFile({ type: 'chunk', id, fileName });
         }
       }
     },
   };
+}
+
+function inputAsObject(
+  input: InputOption | undefined
+): Record<string, string> | undefined {
+  if (input === undefined) {
+    return {};
+  }
+  if (Array.isArray(input)) {
+    return input.length === 0 ? {} : undefined;
+  }
+  if (typeof input === 'string') {
+    return undefined;
+  }
+  return input;
 }
 
 function isTemplateOnly(matches: string[], filePath: string) {

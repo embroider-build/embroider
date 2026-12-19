@@ -58,6 +58,7 @@
     "@types/fs-extra": "^9.0.12",
     "@types/minimatch": "^3.0.4",
     "@types/yargs": "^17.0.3",
+    "rolldown": "^1.0.0-rc.9",
     "rollup": "^3.23.0",
     "scenario-tester": "^4.0.0",
     "typescript": "^5.4.5",

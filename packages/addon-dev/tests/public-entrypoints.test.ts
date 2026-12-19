@@ -225,6 +225,18 @@ describe.each(Object.keys(bundlers))('publicEntrypoints with %s', (name) => {
     expect(files['own/leaf.js']).toMatch(/\bextra\b/);
   });
 
+  test("the config's own input for an entry's file keeps its name", async () => {
+    const files = await build({
+      input: (root) => ({ 'leaf-js': join(root, 'src/leaf.js') }),
+      output: {
+        entryFileNames: 'own/[name]',
+        sanitizeFileName: (name) => name.replace(/-/g, '.'),
+      },
+    });
+    expect(files['leaf.js']).toMatch(/\bleaf\b/);
+    expect(files['own/leaf.js']).toMatch(/\bleaf\b/);
+  });
+
   test('an entry whose id a plugin rewrites keeps its file name', async () => {
     const files = await build({
       plugins: () => [

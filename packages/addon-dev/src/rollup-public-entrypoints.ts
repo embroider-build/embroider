@@ -121,19 +121,22 @@ export default function publicEntrypoints(args: {
         counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
       }
       // A name the config's input already has, even once sanitized
-      // (`leaf?.js` is named `leaf_.js`), is emitted, as are two files with
-      // the same name and a name the bundler would rename.
+      // (`leaf?.js` is named `leaf_.js`), is emitted, as is a file it already
+      // builds, two files with the same name and a name the bundler would
+      // rename.
       let taken = new Set(
         Object.keys(input).flatMap((key) => [
           key,
           key.replace(UNSAFE_NAMES, '_'),
         ])
       );
+      let built = new Set(Object.values(input).map((id) => path.resolve(id)));
       for (let [fileName, id] of foundEntries) {
         if (
           counts.get(fileName) === 1 &&
           !UNSAFE_NAME.test(fileName) &&
-          !taken.has(fileName)
+          !taken.has(fileName) &&
+          !built.has(path.resolve(id))
         ) {
           inputEntries.set(fileName, id);
         }

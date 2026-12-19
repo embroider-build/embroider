@@ -8,10 +8,11 @@ function normalizeFileExt(fileName: string) {
   return fileName.replace(/(?<!\.d)\.ts|\.hbs|\.gts|\.gjs$/, '.js');
 }
 
-// What Rollup's sanitizeFileName replaces in an input entry's name, which
-// includes the brackets of file name patterns. An emitted chunk's
-// `fileName` is used as it is.
+// What the default sanitizeFileName replaces with `_` in an input entry's
+// name, which includes the brackets of file name patterns. An emitted
+// chunk's `fileName` is used as it is.
 const UNSAFE_NAME = /["#$%&*+,:;<=>?[\]^`{|}]/;
+const UNSAFE_NAMES = new RegExp(UNSAFE_NAME.source, 'g');
 
 export default function publicEntrypoints(args: {
   srcDir: string;
@@ -22,8 +23,9 @@ export default function publicEntrypoints(args: {
 
   // Rolldown turns an emitted entry that another entry reaches through a
   // module in between into a facade over a hashed chunk
-  // (rolldown/rolldown#10991); an `input` entry stays whole. So entries go
-  // in `input` from the `options` hook, and the rest are emitted.
+  // (rolldown/rolldown#10991); an `input` entry stays whole. So in a
+  // rolldown build entries go in `input` from the `options` hook, and the
+  // rest are emitted.
   let foundEntries: [string, string][] | undefined;
   let inputEntries: Map<string, string> = new Map();
   // The input entries still in `input` once the build starts.
@@ -96,10 +98,11 @@ export default function publicEntrypoints(args: {
       foundEntries = undefined;
       inputEntries = new Map();
 
-      // Rolldown's watcher runs this hook once, so entries added or deleted
-      // later would be missed: keep emitting them there.
+      // Only rolldown needs this. In watch mode the entries are emitted from
+      // `buildStart`, which looks for them after a short delay (and
+      // rolldown's watcher runs this hook only once).
       let { rolldownVersion } = this.meta as { rolldownVersion?: string };
-      if (rolldownVersion && this.meta.watchMode) {
+      if (!rolldownVersion || this.meta.watchMode) {
         return null;
       }
 
@@ -115,13 +118,20 @@ export default function publicEntrypoints(args: {
       for (let [fileName] of foundEntries) {
         counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
       }
-      // Two files with the same name, a name Rollup would rename, and a name
-      // the config's input already has are emitted, as before.
+      // A name the config's input already has, even once sanitized
+      // (`leaf?.js` is named `leaf_.js`), is emitted, as are two files with
+      // the same name and a name the bundler would rename.
+      let taken = new Set(
+        Object.keys(input).flatMap((key) => [
+          key,
+          key.replace(UNSAFE_NAMES, '_'),
+        ])
+      );
       for (let [fileName, id] of foundEntries) {
         if (
           counts.get(fileName) === 1 &&
           !UNSAFE_NAME.test(fileName) &&
-          !(fileName in input)
+          !taken.has(fileName)
         ) {
           inputEntries.set(fileName, id);
         }

@@ -196,6 +196,17 @@ describe.each(Object.keys(bundlers))('publicEntrypoints with %s', (name) => {
     expect(files['own/leaf.js']).toMatch(/\bextra\b/);
   });
 
+  test("an input key that sanitizes to an entry's name doesn't take its file", async () => {
+    const files = await build({
+      files: { ...FILES, 'src/leaf_.js': "export const own = 'public';\n" },
+      include: ['top.js', 'leaf.js', 'leaf_.js'],
+      input: (root) => ({ 'leaf?.js': join(root, 'other/extra.js') }),
+      output: { entryFileNames: 'own/[name]' },
+    });
+    expect(files['leaf_.js']).toMatch(/\bpublic\b/);
+    expect(files['own/leaf_.js']).toMatch(/\bextra\b/);
+  });
+
   for (const [kind, input] of [
     ['a string', (root: string) => join(root, 'other/extra.js')],
     ['an array', (root: string) => [join(root, 'other/extra.js')]],
@@ -237,21 +248,21 @@ describe('publicEntrypoints options hook', () => {
     return hook.call({ meta }, {});
   }
 
-  test("leaves the input alone under rolldown's watcher, which runs it once", () => {
-    expect(callOptions({ rolldownVersion: '1.0.0', watchMode: true })).toBe(
-      null
-    );
+  test('leaves the input alone with Rollup and in watch mode', () => {
+    for (const meta of [
+      { rollupVersion: '4.0.0', watchMode: false },
+      { rollupVersion: '4.0.0', watchMode: true },
+      { rolldownVersion: '1.0.0', watchMode: true },
+    ]) {
+      expect(callOptions(meta)).toBe(null);
+    }
   });
 
-  test('adds the entries to the input in a rolldown build and in Rollup watch mode', () => {
-    for (const meta of [
-      { rolldownVersion: '1.0.0', watchMode: false },
-      { rollupVersion: '4.0.0', watchMode: true },
-    ]) {
-      expect(Object.keys(callOptions(meta)?.input ?? {}).sort()).toEqual([
-        'leaf.js',
-        'top.js',
-      ]);
-    }
+  test('adds the entries to the input in a rolldown build', () => {
+    const options = callOptions({ rolldownVersion: '1.0.0', watchMode: false });
+    expect(Object.keys(options?.input ?? {}).sort()).toEqual([
+      'leaf.js',
+      'top.js',
+    ]);
   });
 });

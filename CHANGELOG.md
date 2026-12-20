@@ -1,5 +1,16 @@
 # Embroider Changelog
 
+## Release (2026-12-20)
+
+* @embroider/vite 1.8.6 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/vite`
+  * [#2875](https://github.com/embroider-build/embroider/pull/2875) Don't prevent addons/libraries from treating  `virtual:` modules as external ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
+#### Committers: 1
+- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))
+
 ## Release (2026-12-16)
 
 * @embroider/addon-dev 8.7.0 (minor)

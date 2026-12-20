@@ -1,17 +1,7 @@
 {
   "solution": {
     "@embroider/addon-dev": {
-      "impact": "minor",
-      "oldVersion": "8.6.1",
-      "newVersion": "8.7.0",
-      "tagName": "latest",
-      "constraints": [
-        {
-          "impact": "minor",
-          "reason": "Appears in changelog section :rocket: Enhancement"
-        }
-      ],
-      "pkgJSONPath": "./packages/addon-dev/package.json"
+      "oldVersion": "8.7.0"
     },
     "@embroider/addon-shim": {
       "oldVersion": "1.11.0"
@@ -53,8 +43,18 @@
       "oldVersion": "1.4.2"
     },
     "@embroider/vite": {
-      "oldVersion": "1.8.5"
+      "impact": "patch",
+      "oldVersion": "1.8.5",
+      "newVersion": "1.8.6",
+      "tagName": "latest",
+      "constraints": [
+        {
+          "impact": "patch",
+          "reason": "Appears in changelog section :bug: Bug Fix"
+        }
+      ],
+      "pkgJSONPath": "./packages/vite/package.json"
     }
   },
-  "description": "## Release (2026-12-16)\n\n* @embroider/addon-dev 8.7.0 (minor)\n\n#### :rocket: Enhancement\n* `@embroider/addon-dev`\n  * [#2886](https://github.com/embroider-build/embroider/pull/2886) addon-dev: support import.meta.glob's import option ([@aklkv](https://github.com/aklkv))\n\n#### Committers: 1\n- Alexey Kulakov ([@aklkv](https://github.com/aklkv))\n"
+  "description": "## Release (2026-12-20)\n\n* @embroider/vite 1.8.6 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/vite`\n  * [#2875](https://github.com/embroider-build/embroider/pull/2875) Don't prevent addons/libraries from treating  `virtual:` modules as external ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n\n#### Committers: 1\n- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n"
 }

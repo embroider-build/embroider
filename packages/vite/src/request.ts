@@ -42,7 +42,8 @@ export class RollupRequestAdapter implements RequestAdapter<Resolution<ResolveId
     if (!(custom?.embroider?.enableCustomResolver ?? true)) {
       return;
     }
-    if (source && importer && source[0] !== '\0') {
+    // Ids that start with "\0" or "virtual:" belong to other vite plugins.
+    if (source && importer && source[0] !== '\0' && !source.startsWith('virtual:')) {
       // strip query params off the importer
       let fromFile = cleanUrl(importer);
       if (process.platform === 'win32') {

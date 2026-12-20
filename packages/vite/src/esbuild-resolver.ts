@@ -98,6 +98,12 @@ export function esBuildResolver(): EsBuildPlugin {
 
       // Embroider Resolver
       build.onResolve({ filter: /./ }, async ({ path, importer, pluginData, kind }) => {
+        if (phase === 'bundling' && path.startsWith('virtual:')) {
+          // The dep optimizer resolves without the user's vite plugins, so it
+          // cannot load their virtual modules. Vite resolves the import with
+          // those plugins when it serves the optimized file.
+          return { path, external: true };
+        }
         let request = ModuleRequest.create(EsBuildRequestAdapter.create, {
           packageCache: resolverLoader.resolver.packageCache,
           phase,

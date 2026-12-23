@@ -195,8 +195,10 @@ export class CompatAppBuilder {
 
           ${configModule}
 
-          1. If you want to keep the same behavior, add it to the app/environment.js.
-          2. Once app/environment.js has the content you need, remove the present error by setting "useAddonConfigModule" to false in the build options.
+          1. If you want to keep the same behavior, add it to app/config/environment.js.
+             The code above was written for the classic config module, so it may not work if pasted as-is:
+             app/config/environment.js is an ES module, and your config must be its default export.
+          2. Once app/config/environment.js has the content you need, remove the present error by setting "useAddonConfigModule" to false in the build options.
         `);
       }
     }

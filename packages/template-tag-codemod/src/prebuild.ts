@@ -30,6 +30,9 @@ export async function prebuild() {
   });
 
   let project = new Project(root, pkg, ui, cli);
+  // ember-source 3.28 calls this method, which ember-cli 5 removed along with
+  // Bower support.
+  project.bowerDependencies ??= () => ({});
   let app = new EmberApp({ project });
   let builder = new broccoli.Builder(Compat.prebuild(app));
 

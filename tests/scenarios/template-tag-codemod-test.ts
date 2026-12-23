@@ -7,7 +7,7 @@ import { dirname, join } from 'path';
 const { module: Qmodule, test } = QUnit;
 
 tsAppScenarios
-  .only('lts_6_12')
+  .only('release')
   .map('template-tag-codemod', project => {
     project.linkDevDependency('@embroider/template-tag-codemod', { baseDir: __dirname });
     project.mergeFiles({

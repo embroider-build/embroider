@@ -1,5 +1,16 @@
 # Embroider Changelog
 
+## Release (2026-12-23)
+
+* @embroider/template-tag-codemod 1.4.3 (patch)
+
+#### :bug: Bug Fix
+* `@embroider/template-tag-codemod`
+  * [#2890](https://github.com/embroider-build/embroider/pull/2890) Fix template-tag-codemod prebuild with ember-source 7 ([@RamiNoodle733](https://github.com/RamiNoodle733))
+
+#### Committers: 1
+- Rami Abdelrazzaq ([@RamiNoodle733](https://github.com/RamiNoodle733))
+
 ## Release (2026-12-20)
 
 * @embroider/vite 1.8.6 (patch)

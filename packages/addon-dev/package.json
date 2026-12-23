@@ -25,7 +25,7 @@
     "test": "vitest"
   },
   "peerDependencies": {
-    "rollup": "^4.6.0"
+    "rollup": "^4.6.0 || ^5.0.0"
   },
   "peerDependenciesMeta": {
     "rollup": {
@@ -59,6 +59,7 @@
     "@types/minimatch": "^3.0.4",
     "@types/yargs": "^17.0.3",
     "rollup": "^3.23.0",
+    "rollup-5": "npm:rollup@^5.0.0",
     "scenario-tester": "^4.0.0",
     "typescript": "^5.4.5",
     "vitest": "^4.0.16"

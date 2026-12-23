@@ -40,12 +40,9 @@
       "oldVersion": "3.2.1"
     },
     "@embroider/template-tag-codemod": {
-      "oldVersion": "1.4.2"
-    },
-    "@embroider/vite": {
       "impact": "patch",
-      "oldVersion": "1.8.5",
-      "newVersion": "1.8.6",
+      "oldVersion": "1.4.2",
+      "newVersion": "1.4.3",
       "tagName": "latest",
       "constraints": [
         {
@@ -53,8 +50,11 @@
           "reason": "Appears in changelog section :bug: Bug Fix"
         }
       ],
-      "pkgJSONPath": "./packages/vite/package.json"
+      "pkgJSONPath": "./packages/template-tag-codemod/package.json"
+    },
+    "@embroider/vite": {
+      "oldVersion": "1.8.6"
     }
   },
-  "description": "## Release (2026-12-20)\n\n* @embroider/vite 1.8.6 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/vite`\n  * [#2875](https://github.com/embroider-build/embroider/pull/2875) Don't prevent addons/libraries from treating  `virtual:` modules as external ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n\n#### Committers: 1\n- @NullVoxPopuli's reduced-access machine account for AI usage ([@NullVoxPopuli-ai-agent](https://github.com/NullVoxPopuli-ai-agent))\n"
+  "description": "## Release (2026-12-23)\n\n* @embroider/template-tag-codemod 1.4.3 (patch)\n\n#### :bug: Bug Fix\n* `@embroider/template-tag-codemod`\n  * [#2890](https://github.com/embroider-build/embroider/pull/2890) Fix template-tag-codemod prebuild with ember-source 7 ([@RamiNoodle733](https://github.com/RamiNoodle733))\n\n#### Committers: 1\n- Rami Abdelrazzaq ([@RamiNoodle733](https://github.com/RamiNoodle733))\n"
 }

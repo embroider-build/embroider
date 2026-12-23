@@ -1,4 +1,4 @@
-import type { Plugin } from 'rollup';
+import type { Plugin, PluginContext } from 'rollup';
 import { normalizePath } from '@rollup/pluginutils';
 import minimatch from 'minimatch';
 import { dirname, relative } from 'path';
@@ -35,9 +35,10 @@ export default function keepAssets({
     // load hooks, in which case this will not run but our transform hook will
     // still over from there.
     load(id: string) {
-      if (isKept(id)) {
+      let file = rawId(this, id);
+      if (isKept(file)) {
         return {
-          code: readFileSync(id).toString('binary'),
+          code: readFileSync(file).toString('binary'),
           meta: {
             'keep-assets': {
               binaryLoaded: true,
@@ -55,10 +56,11 @@ export default function keepAssets({
         // string and we can emit the true bytes.
         output = Buffer.from(code, 'binary');
       }
-      if (isKept(id)) {
+      let file = rawId(this, id);
+      if (isKept(file)) {
         let ref = this.emitFile({
           type: 'asset',
-          fileName: normalizePath(relative(from, id)),
+          fileName: normalizePath(relative(from, file)),
           source: output,
         });
         let replacement: string;
@@ -102,6 +104,14 @@ export default function keepAssets({
       }
     },
   };
+}
+
+// Since rollup 5, the id of a module imported with attributes (`with { type:
+// 'css' }`) has them encoded in its query, and `rawId` is the id without them.
+// Older versions have no `rawId`, and never change the id.
+function rawId(context: PluginContext, id: string): string {
+  let info = context.getModuleInfo(id) as { rawId?: string } | null;
+  return info?.rawId ?? id;
 }
 
 function nameTracker(code: string, exports: undefined | 'default' | '*') {

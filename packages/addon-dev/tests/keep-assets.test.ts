@@ -184,4 +184,30 @@ describe('keep-assets matching', () => {
     });
     expect(findAsset(output, 'styles.css')).toBe(CSS);
   });
+
+  // rollup 5 encodes import attributes in the module's id
+  test('keeps assets imported with import attributes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'keep-assets-'));
+    writeFileSync(join(dir, 'styles.css'), CSS);
+    writeFileSync(
+      join(dir, 'entry.js'),
+      `import sheet from "./styles.css" with { type: "css" };\nexport { sheet };\n`
+    );
+
+    const bundle = await rollup({
+      input: join(dir, 'entry.js'),
+      plugins: [
+        keepAssets({ from: dir, include: ['**/*.css'], exports: 'default' }),
+      ],
+    });
+    const { output } = await bundle.generate({ format: 'es' });
+    await bundle.close();
+
+    expect(output.map((o) => o.fileName).sort()).toEqual([
+      'entry.js',
+      'styles.css',
+    ]);
+    expect(findAsset(output, 'styles.css')).toBe(CSS);
+    expect(output[0].code).toContain('from "./styles.css"');
+  });
 });

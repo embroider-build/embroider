@@ -11,7 +11,6 @@ function normalizeFileExt(fileName: string) {
 // What the default sanitizeFileName replaces with `_` in an input entry's
 // name, which includes the brackets of file name patterns. An emitted
 // chunk's `fileName` is used as it is.
-// eslint-disable-next-line no-control-regex
 const UNSAFE_NAME = /[\x00-\x1F"#$%&*+,:;<=>?[\]^`{|}\x7F]/;
 const UNSAFE_NAMES = new RegExp(UNSAFE_NAME.source, 'g');
 

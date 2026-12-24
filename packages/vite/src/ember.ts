@@ -3,6 +3,7 @@ import { templateTag } from './template-tag.js';
 import { resolver } from './resolver.js';
 import type { ConfigEnv, Plugin } from 'vite';
 
+import { emberSourceModules } from './ember-source-modules.js';
 import { esBuildResolver } from './esbuild-resolver.js';
 import { warnRootUrl } from './warn-root-url.js';
 import { typescriptTransform } from './typescript-transform.js';
@@ -60,6 +61,14 @@ export function ember(params?: {
 
         // @embroider/macros needs to not go through dep optimization
         config.optimizeDeps.exclude.push('@embroider/macros');
+
+        if (env.command === 'serve' && !config.optimizeDeps.exclude.includes('ember-source')) {
+          config.optimizeDeps.include ||= [];
+
+          for (let id of emberSourceModules(config.root ?? process.cwd())) {
+            config.optimizeDeps.include.push(id);
+          }
+        }
 
         const emberRollupPlugins = sharedRolldownPlugins(
           params?.rolldownSharedPlugins ?? defaultRolldownSharedPlugins,

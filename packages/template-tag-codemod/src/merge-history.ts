@@ -17,7 +17,8 @@ export interface MergeHistoryOptions {
 }
 
 function execSync(cmd: string, opts?: { cwd?: string }) {
-  return _execSync(cmd, { encoding: 'utf8', stdio: 'pipe', ...opts });
+  // we recognize some failures by git's messages, so they must not be translated
+  return _execSync(cmd, { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, LC_ALL: 'C' }, ...opts });
 }
 
 function revParse(name: string, opts?: { cwd?: string }) {

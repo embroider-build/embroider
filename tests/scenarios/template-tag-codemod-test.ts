@@ -3,6 +3,9 @@ import { PreparedApp } from 'scenario-tester';
 import QUnit from 'qunit';
 import { codeModAssertions } from '@embroider/test-support/codemod-assertions';
 import { dirname, join } from 'path';
+import { execFileSync } from 'child_process';
+import { mkdtempSync, outputFileSync, rmSync } from 'fs-extra';
+import { tmpdir } from 'os';
 
 const { module: Qmodule, test } = QUnit;
 
@@ -893,5 +896,64 @@ tsAppScenarios
           via: `node ${templateTagPath} --reusePrebuild  --renderTests ./tests/integration/components/example-test.js --routeTemplates false --components false`,
         });
       });
+
+      // the fake translated git below is a shell script
+      if (process.platform !== 'win32') {
+        test('merge-history works when git is not speaking english', async function (assert) {
+          let dir = mkdtempSync(join(tmpdir(), 'merge-history-test-'));
+          try {
+            let repo = join(dir, 'repo');
+            let bin = join(dir, 'bin');
+            let env: NodeJS.ProcessEnv = {
+              ...process.env,
+              TMPDIR: dir,
+              GIT_CONFIG_GLOBAL: '/dev/null',
+              GIT_AUTHOR_NAME: 'test',
+              GIT_AUTHOR_EMAIL: 'test@example.com',
+              GIT_COMMITTER_NAME: 'test',
+              GIT_COMMITTER_EMAIL: 'test@example.com',
+            };
+            let git = (...args: string[]) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+
+            outputFileSync(join(repo, 'example.js'), 'export default class {}\n');
+            outputFileSync(join(repo, 'example.hbs'), 'Hello world\n');
+            git('init', '-b', 'main');
+            git('add', '.');
+            git('commit', '-m', 'before');
+            git('tag', 'before');
+            git('rm', 'example.js', 'example.hbs');
+            outputFileSync(join(repo, 'example.gjs'), 'export default class { <template>Hello world</template> }\n');
+            git('add', '.');
+            git('commit', '-m', 'after');
+            git('tag', 'after');
+
+            // The translations that ship with git may not be installed, so
+            // this stands in for them. Like the real ones, it is disabled by
+            // LC_ALL=C.
+            outputFileSync(
+              join(bin, 'git'),
+              `#!/bin/sh
+PATH="$REAL_PATH"
+[ "$LC_ALL" = C ] && exec git "$@"
+output=$(LC_ALL=C git "$@" 2>&1) && echo "$output" && exit
+status=$?
+echo "$output" | sed 's/bad revision/mauvaise révision/; s/Merge conflict/Conflit de fusion/' >&2
+exit $status
+`,
+              { mode: 0o755 }
+            );
+
+            execFileSync('node', [templateTagPath, 'merge-history', 'before', 'after', '--outputBranch', 'merged'], {
+              cwd: repo,
+              env: { ...env, LC_ALL: 'fr_FR.UTF-8', REAL_PATH: env.PATH, PATH: `${bin}:${env.PATH}` },
+            });
+
+            assert.strictEqual(git('show', 'merged:example.gjs'), git('show', 'after:example.gjs'));
+            assert.strictEqual(git('log', '--merges', '--format=%s', 'merged'), 'combined JS and HBS');
+          } finally {
+            rmSync(dir, { recursive: true });
+          }
+        });
+      }
     });
   });

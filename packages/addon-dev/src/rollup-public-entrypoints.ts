@@ -2,17 +2,14 @@ import walkSync from 'walk-sync';
 import path from 'path';
 import minimatch from 'minimatch';
 
-import type { InputOption, Plugin } from 'rollup';
+import type { Plugin } from 'rollup';
 
 function normalizeFileExt(fileName: string) {
   return fileName.replace(/(?<!\.d)\.ts|\.hbs|\.gts|\.gjs$/, '.js');
 }
 
-// What the default sanitizeFileName replaces with `_` in an input entry's
-// name, which includes the brackets of file name patterns. An emitted
-// chunk's `fileName` is used as it is.
-const UNSAFE_NAME = /[\x00-\x1F"#$%&*+,:;<=>?[\]^`{|}\x7F]/;
-const UNSAFE_NAMES = new RegExp(UNSAFE_NAME.source, 'g');
+// File names that both bundlers keep as they are when an `input` key has them.
+const PLAIN_NAME = /^[\w./-]+$/;
 
 export default function publicEntrypoints(args: {
   srcDir: string;
@@ -21,16 +18,8 @@ export default function publicEntrypoints(args: {
 }): Plugin {
   const allEntryPoints: Set<string> = new Set();
 
-  // Rolldown turns an emitted entry that another entry reaches through a
-  // module in between into a facade over a hashed chunk
-  // (rolldown/rolldown#10991); an `input` entry stays whole. So in a
-  // rolldown build entries go in `input` from the `options` hook, and the
-  // rest are emitted.
-  let foundEntries: [string, string][] | undefined;
+  // The entrypoints passed as `input`, by file name. The rest are emitted.
   let inputEntries: Map<string, string> = new Map();
-  // The input entries still in `input` once the build starts, each with the
-  // id the bundler resolves it to.
-  let builtAsInput: Map<string, string | undefined> = new Map();
 
   // Every public entrypoint, as its file name and id.
   function findEntries(): [string, string][] {
@@ -95,53 +84,33 @@ export default function publicEntrypoints(args: {
   return {
     name: 'addon-modules',
 
+    // Entrypoints go in `input` because rolldown splits an emitted one that
+    // another entry also uses into a facade and a hashed chunk
+    // (rolldown/rolldown#10991).
     options(options) {
-      foundEntries = undefined;
       inputEntries = new Map();
 
-      // Only rolldown needs this. In watch mode the entries are emitted from
-      // `buildStart`, which looks for them after a short delay (and
-      // rolldown's watcher runs this hook only once).
-      let { rolldownVersion } = this.meta as { rolldownVersion?: string };
-      if (!rolldownVersion || this.meta.watchMode) {
+      // Most addons have no `input` of their own. That's undefined here, or an
+      // empty array from Rollup's CLI.
+      let { input = {} } = options;
+      if (Array.isArray(input) && input.length === 0) {
+        input = {};
+      }
+
+      // Rolldown's watcher runs this hook only once, so a rebuild would fail on
+      // an entry deleted since. And only an object `input` can name an entry.
+      if (
+        this.meta.watchMode ||
+        typeof input === 'string' ||
+        Array.isArray(input)
+      ) {
         return null;
       }
 
-      // Turning a string or array input into an object would rename the
-      // config's own entries, so with one, the entries are emitted.
-      let input = inputAsObject(options.input);
-      if (!input) {
-        return null;
-      }
-
-      foundEntries = findEntries();
-      let counts: Map<string, number> = new Map();
-      for (let [fileName] of foundEntries) {
-        counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
-      }
-      // A name the config's input already has, even once sanitized
-      // (`leaf?.js` is named `leaf_.js`), is emitted, as is a file it already
-      // builds, two files with the same name and a name the bundler would
-      // rename.
-      let taken = new Set(
-        Object.keys(input).flatMap((key) => [
-          key,
-          key.replace(UNSAFE_NAMES, '_'),
-        ])
-      );
-      let built = new Set(Object.values(input).map((id) => path.resolve(id)));
-      for (let [fileName, id] of foundEntries) {
-        if (
-          counts.get(fileName) === 1 &&
-          !UNSAFE_NAME.test(fileName) &&
-          !taken.has(fileName) &&
-          !built.has(path.resolve(id))
-        ) {
+      for (let [fileName, id] of findEntries()) {
+        if (PLAIN_NAME.test(fileName) && !(fileName in input)) {
           inputEntries.set(fileName, id);
         }
-      }
-      if (inputEntries.size === 0) {
-        return null;
       }
 
       return {
@@ -151,90 +120,36 @@ export default function publicEntrypoints(args: {
     },
 
     outputOptions(options) {
-      if (inputEntries.size === 0) {
-        return null;
-      }
-
-      // Each entry keeps its own file name, as an emitted chunk's `fileName`
-      // did, whatever `entryFileNames` and `sanitizeFileName` say.
-      let { entryFileNames = '[name].js', sanitizeFileName } = options;
-      let sanitize =
-        typeof sanitizeFileName === 'function' ? sanitizeFileName : undefined;
+      let { entryFileNames = '[name].js' } = options;
       return {
         ...options,
         entryFileNames(chunk) {
-          // A custom sanitizeFileName can give a chunk of the config's own
-          // input an entry's name, so check its module too.
-          let { name, facadeModuleId } = chunk;
-          if (facadeModuleId && builtAsInput.get(name) === facadeModuleId) {
-            return name;
+          if (inputEntries.has(chunk.name)) {
+            return chunk.name;
           }
           return typeof entryFileNames === 'function'
             ? entryFileNames(chunk)
             : entryFileNames;
         },
-        ...(sanitize && {
-          sanitizeFileName: (name: string) =>
-            builtAsInput.has(name) ? name : sanitize(name),
-        }),
       };
     },
 
-    async buildStart(options) {
-      let entries = foundEntries;
-      // Watching, look again for entries added or deleted since.
-      if (!entries || this.meta.watchMode) {
-        // wait a bit first https://github.com/nodejs/node/issues/4760
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        entries = findEntries();
-      }
+    async buildStart() {
+      // wait a bit first https://github.com/nodejs/node/issues/4760
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      let entries = findEntries();
 
       for (const name of allEntryPoints) {
         this.addWatchFile(path.resolve(args.srcDir, name));
       }
 
-      // A later plugin can still have replaced the input. Resolving both
-      // paths makes their separators match.
-      let { input } = options;
-      let retained = [...inputEntries].filter(
-        ([fileName, id]) =>
-          !Array.isArray(input) &&
-          typeof input[fileName] === 'string' &&
-          path.resolve(input[fileName]) === path.resolve(id)
-      );
-      builtAsInput = new Map(
-        await Promise.all(
-          retained.map(
-            async ([fileName, id]): Promise<[string, string | undefined]> => [
-              fileName,
-              (await this.resolve(id, undefined, { isEntry: true }))?.id,
-            ]
-          )
-        )
-      );
-
       for (let [fileName, id] of entries) {
-        if (!builtAsInput.has(fileName) || inputEntries.get(fileName) !== id) {
+        if (!inputEntries.has(fileName)) {
           this.emitFile({ type: 'chunk', id, fileName });
         }
       }
     },
   };
-}
-
-function inputAsObject(
-  input: InputOption | undefined
-): Record<string, string> | undefined {
-  if (input === undefined) {
-    return {};
-  }
-  if (Array.isArray(input)) {
-    return input.length === 0 ? {} : undefined;
-  }
-  if (typeof input === 'string') {
-    return undefined;
-  }
-  return input;
 }
 
 function isTemplateOnly(matches: string[], filePath: string) {

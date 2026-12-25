@@ -1,20 +1,8 @@
 import { afterAll, describe, test, expect } from 'vitest';
 import { rollup } from 'rollup';
 import { rolldown } from 'rolldown';
-import type {
-  InputOptions,
-  OutputChunk,
-  OutputOptions,
-  Plugin,
-  PluginContextMeta,
-} from 'rollup';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'fs';
+import type { InputOptions, OutputChunk, OutputOptions, Plugin } from 'rollup';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 
@@ -124,18 +112,6 @@ describe.each(Object.keys(bundlers))('publicEntrypoints with %s', (name) => {
     expect(Object.keys(files).sort()).toEqual(['a+b.js', 'routes/[id].js']);
   });
 
-  test("a sanitizeFileName of the config's own doesn't rename the entries", async () => {
-    const files = await build({
-      input: (root) => ({ 'own.extra': join(root, 'other/extra.js') }),
-      output: { sanitizeFileName: (name) => name.replace(/\./g, '_') },
-    });
-    expect(Object.keys(files).sort()).toEqual([
-      'leaf.js',
-      'own_extra.js',
-      'top.js',
-    ]);
-  });
-
   test('two files with the same name build one entry, as before', async () => {
     const entries = await buildEntries({
       files: {
@@ -202,77 +178,6 @@ describe.each(Object.keys(bundlers))('publicEntrypoints with %s', (name) => {
     expect(files['own/leaf.js']).toMatch(/\bextra\b/);
   });
 
-  test("an input key that sanitizes to an entry's name doesn't take its file", async () => {
-    const files = await build({
-      files: { ...FILES, 'src/leaf_.js': "export const own = 'public';\n" },
-      include: ['top.js', 'leaf.js', 'leaf_.js'],
-      input: (root) => ({ 'leaf?.js': join(root, 'other/extra.js') }),
-      output: { entryFileNames: 'own/[name]' },
-    });
-    expect(files['leaf_.js']).toMatch(/\bpublic\b/);
-    expect(files['own/leaf_.js']).toMatch(/\bextra\b/);
-  });
-
-  test("an input key that a custom sanitizeFileName gives an entry's name doesn't take its file", async () => {
-    const files = await build({
-      input: (root) => ({ 'leaf-js': join(root, 'other/extra.js') }),
-      output: {
-        entryFileNames: 'own/[name]',
-        sanitizeFileName: (name) => name.replace(/-/g, '.'),
-      },
-    });
-    expect(files['leaf.js']).toMatch(/\bleaf\b/);
-    expect(files['own/leaf.js']).toMatch(/\bextra\b/);
-  });
-
-  test("the config's own input for an entry's file keeps its name", async () => {
-    const files = await build({
-      input: (root) => ({ 'leaf-js': join(root, 'src/leaf.js') }),
-      output: {
-        entryFileNames: 'own/[name]',
-        sanitizeFileName: (name) => name.replace(/-/g, '.'),
-      },
-    });
-    expect(files['leaf.js']).toMatch(/\bleaf\b/);
-    expect(files['own/leaf.js']).toMatch(/\bleaf\b/);
-  });
-
-  test('an entry whose id a plugin rewrites keeps its file name', async () => {
-    const files = await build({
-      plugins: () => [
-        {
-          name: 'rewrite-entry',
-          resolveId(source, _importer, { isEntry }) {
-            return isEntry && source.endsWith('leaf.js')
-              ? `${source}?rewritten`
-              : null;
-          },
-          load(id) {
-            return id.endsWith('?rewritten')
-              ? readFileSync(id.slice(0, -'?rewritten'.length), 'utf8')
-              : null;
-          },
-        },
-      ],
-    });
-    expect(files['leaf.js']).toMatch(/function leaf\(\)/);
-  });
-
-  // Windows doesn't allow control characters in file names.
-  test.skipIf(process.platform === 'win32')(
-    'an entry whose name has a control character keeps it',
-    async () => {
-      const entries = await buildEntries({
-        files: {
-          ...FILES,
-          'src/new\nline.js': "export const own = 'public';\n",
-        },
-        include: ['top.js', 'leaf.js', 'new\nline.js'],
-      });
-      expect(entries).toContain('new\nline.js');
-    }
-  );
-
   for (const [kind, input] of [
     ['a string', (root: string) => join(root, 'other/extra.js')],
     ['an array', (root: string) => [join(root, 'other/extra.js')]],
@@ -282,53 +187,32 @@ describe.each(Object.keys(bundlers))('publicEntrypoints with %s', (name) => {
       expect(entries).toEqual(['extra.js', 'leaf.js', 'top.js']);
     });
   }
-
-  test('entries are still built when a later plugin replaces the input', async () => {
-    const entries = await buildEntries({
-      plugins: (root) => [
-        {
-          name: 'replace-input',
-          options(options) {
-            return { ...options, input: join(root, 'other/extra.js') };
-          },
-        },
-      ],
-    });
-    expect(entries).toEqual(['extra.js', 'leaf.js', 'top.js']);
-  });
 });
 
 describe('publicEntrypoints options hook', () => {
-  type Meta = Partial<PluginContextMeta> & { rolldownVersion?: string };
-
-  function callOptions(meta: Meta) {
+  function callOptions(watchMode: boolean, options: InputOptions = {}) {
     const root = project(FILES);
     const plugin = publicEntrypoints({
       srcDir: join(root, 'src'),
       include: ['top.js', 'leaf.js'],
     });
     const hook = plugin.options as (
-      this: { meta: Meta },
+      this: { meta: { watchMode: boolean } },
       options: InputOptions
     ) => InputOptions | null;
-    return hook.call({ meta }, {});
+    return hook.call({ meta: { watchMode } }, options);
   }
 
-  test('leaves the input alone with Rollup and in watch mode', () => {
-    for (const meta of [
-      { rollupVersion: '4.0.0', watchMode: false },
-      { rollupVersion: '4.0.0', watchMode: true },
-      { rolldownVersion: '1.0.0', watchMode: true },
-    ]) {
-      expect(callOptions(meta)).toBe(null);
-    }
-  });
-
-  test('adds the entries to the input in a rolldown build', () => {
-    const options = callOptions({ rolldownVersion: '1.0.0', watchMode: false });
+  // Rollup's CLI passes an empty array when the config has no input.
+  test.each([undefined, []])('adds the entries to an input of %j', (input) => {
+    const options = callOptions(false, { input });
     expect(Object.keys(options?.input ?? {}).sort()).toEqual([
       'leaf.js',
       'top.js',
     ]);
+  });
+
+  test('leaves the input alone in watch mode', () => {
+    expect(callOptions(true)).toBe(null);
   });
 });

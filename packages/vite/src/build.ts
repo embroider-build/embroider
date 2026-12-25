@@ -31,7 +31,7 @@ export function emberBuild(
       const child = fork(emberCLI, ['build', '--environment', mode, '-o', 'tmp/compat-prebuild', '--suppress-sizes'], {
         env,
       });
-      child.on('exit', code => (code === 0 ? resolve() : reject()));
+      child.on('exit', code => (code === 0 ? resolve() : reject(new Error('ember build failed'))));
     });
   }
   return new Promise((resolve, reject) => {

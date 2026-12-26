@@ -3,7 +3,7 @@ import { exports as resolveExports } from 'resolve.exports';
 import memoize from 'mem';
 
 type PkgJSON = { name: string; version: string; exports?: Exports };
-type Exports = string | string[] | { [key: string]: Exports };
+type Exports = string | string[] | null | { [key: string]: Exports };
 
 /**
  * An util to find a string value in a nested JSON-like structure.
@@ -34,6 +34,10 @@ export function _findPathRecursively(
     } else {
       return undefined;
     }
+  }
+
+  if (exportsObj === null) {
+    return undefined;
   }
 
   if (typeof exportsObj === 'object') {
@@ -87,7 +91,13 @@ function _externalName(pkg: PkgJSON, relativePath: string): string | undefined {
     return posix.join(pkg.name, relativePath);
   }
 
-  const maybeKeyValuePair = _findPathRecursively(exports, candidate => _matches(candidate, relativePath));
+  const subpath = _findSubpath(pkg, exports, relativePath);
+
+  return subpath === undefined ? undefined : posix.join(pkg.name, subpath);
+}
+
+function _findSubpath(pkg: PkgJSON, candidates: Exports, relativePath: string): string | undefined {
+  const maybeKeyValuePair = _findPathRecursively(candidates, candidate => _matches(candidate, relativePath));
 
   if (!maybeKeyValuePair) {
     return undefined;
@@ -107,9 +117,37 @@ function _externalName(pkg: PkgJSON, relativePath: string): string | undefined {
     );
   }
 
-  const [resolvedPath] = maybeResolvedPaths;
+  const [subpath] = maybeResolvedPaths;
 
-  return posix.join(pkg.name, resolvedPath);
+  if (_isExcluded(pkg.exports, subpath)) {
+    // A different key might still export the same file.
+    const rest = { ...(candidates as { [key: string]: Exports }) };
+    delete rest[key];
+    return _findSubpath(pkg, rest, relativePath);
+  }
+
+  return subpath;
+}
+
+/*
+  Node resolves a subpath using only the most specific key that matches it, and
+  a `null` there means that the subpath isn't exported, even when a broader key
+  like "./*" matches too.
+*/
+function _isExcluded(exports: PkgJSON['exports'], subpath: string): boolean {
+  if (!exports || typeof exports !== 'object' || Array.isArray(exports)) {
+    return false;
+  }
+
+  if (subpath in exports) {
+    return exports[subpath] === null;
+  }
+
+  const [mostSpecific] = Object.keys(exports)
+    .filter(key => key.includes('*') && _matches(key, subpath))
+    .sort((a, b) => b.indexOf('*') - a.indexOf('*') || b.length - a.length);
+
+  return mostSpecific !== undefined && exports[mostSpecific] === null;
 }
 
 export const externalName = memoize(_externalName, {

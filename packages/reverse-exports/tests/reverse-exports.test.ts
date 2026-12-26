@@ -167,6 +167,44 @@ describe('externaöName', function () {
     );
   });
 
+  it('should return undefined for a subpath excluded with null', function () {
+    const packageJson = {
+      name: 'my-v2-addon',
+      version: '1.10.0',
+      exports: {
+        './components/*': {
+          types: './declarations/components/*.d.ts',
+          default: './dist/components/*.js',
+        },
+        './components/-private/*': null,
+        './components/secret': null,
+        './components/-private/public/*': './dist/components/-private/public/*.js',
+      },
+    };
+
+    expect(externalName(packageJson, './dist/components/button.js')).toBe('my-v2-addon/components/button');
+    expect(externalName(packageJson, './dist/components/-private/field.js')).toBe(undefined);
+    expect(externalName(packageJson, './dist/components/secret.js')).toBe(undefined);
+    expect(externalName(packageJson, './dist/components/-private/public/icon.js')).toBe(
+      'my-v2-addon/components/-private/public/icon'
+    );
+  });
+
+  it('should find another key that exports a file whose first subpath is excluded', function () {
+    const packageJson = {
+      name: 'my-v2-addon',
+      version: '1.11.0',
+      exports: {
+        './*': './dist/*.js',
+        './utils/*': null,
+        './format': './dist/utils/format.js',
+      },
+    };
+
+    expect(externalName(packageJson, './dist/utils/format.js')).toBe('my-v2-addon/format');
+    expect(externalName(packageJson, './dist/utils/other.js')).toBe(undefined);
+  });
+
   describe('memoization', function () {
     it('call with same package and version is memoized', function () {
       const packageJson = {
@@ -357,6 +395,18 @@ describe('_findKeyRecursively', function () {
     };
 
     expect(_findPathRecursively(exports, str => str === './missing-path.js')).toBe(undefined);
+  });
+
+  it('Skips null targets', function () {
+    const exports = {
+      './internal/*': null,
+      './*': { node: null, default: './dist/*.js' },
+    };
+
+    expect(_findPathRecursively(exports, str => str === './dist/*.js')).toStrictEqual({
+      key: './*',
+      value: './dist/*.js',
+    });
   });
 });
 

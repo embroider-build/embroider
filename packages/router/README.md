@@ -9,6 +9,13 @@ of lazy route bundles and loads them when needed.
 - Ember CLI v3.28 or above
 - Node.js v16 or above
 
+Version 3 and above are for apps built with `@embroider/vite` (`@embroider/core` v4).
+If your app builds with `@embroider/webpack`, stay on version 2:
+
+```
+ember install @embroider/router@2
+```
+
 This router only works in an app that Embroider builds
 with route splitting or lazy engines.
 If you do not use route splitting,
